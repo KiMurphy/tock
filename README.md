@@ -7,7 +7,7 @@ Tock: a wind-up tinkerer who works when you do. He lives in your VS Code bottom 
 ## Install (sideload)
 
 1. In VS Code, open the Extensions view.
-2. Click the `...` menu at the top, choose **Install from VSIX...**, and pick `tock-0.4.8.vsix`.
+2. Click the `...` menu at the top, choose **Install from VSIX...**, and pick `tock-0.5.0.vsix`.
 3. Open the bottom panel (Ctrl+J / Cmd+J) and click the **Tock** tab.
 
 Drag the panel taller if he looks small. The scene scales to fit.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Asks where you are on first run (or any time with **Tock: Set your location…**), so the weather, daylight and his voice follow your town or city.
 - "HAL-lo, World!"
