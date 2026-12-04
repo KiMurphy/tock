@@ -1,0 +1,5 @@
+test/**
+images/**
+.gitignore
+**/*.zip
+**/*.vsix
