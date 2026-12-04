@@ -1,0 +1,30 @@
+# Builds Tock's .vsix with Microsoft's official packaging tool on every push, after the extension checks pass.
+# Download it from the run's page on GitHub (Actions tab → the run → "tock-vsix" under Artifacts).
+# The browser chaos test isn't run here (it needs Python and a browser); run it locally with `node test/run.js`.
+name: Package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Extension checks
+        run: node test/run.js --quick
+      - name: Package with vsce
+        run: npx --yes @vscode/vsce package --no-dependencies
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tock-vsix
+          path: "*.vsix"
+          if-no-files-found: error
