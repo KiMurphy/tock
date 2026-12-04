@@ -1,0 +1,59 @@
+// The test suite. Not shipped: packaging only takes package.json, extension.js, media/, README and LICENSE.
+//   node test/run.js           extension checks, then the chaos test (needs Python + Playwright)
+//   node test/run.js --quick   extension checks only
+//
+// Each host/*.js script loads extension.js against a fake VS Code and prints what happened;
+// here we check that output for the lines that prove the behaviour is right.
+const { spawnSync } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+
+const root = path.join(__dirname, '..');
+const expect = {
+  agent: ['agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],
+  clockoff: ['panel reopened after clocking off: awake false | clockedOff true', 'next day: clockedOff false'],
+  commit: ['New ticket STORY-1', 'the robot is now about 17% built', 'the robot is now about 31% built'],
+  edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: startWork,startWork,restore,restore,retype'],
+  errors: ['paused 15s+: broke', 'syntax error fixed: broke,fixed', 'the robot on the bench blows up', 'quietly put back together'],
+  files: ['BUG-1 (1 pts): after you edit 1 file 67% built, after an agent edits 13 files 100% built', 'STORY-2 (13 pts): after you edit 1 file 5% built, after an agent edits 13 files 55% built'],
+  pair: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Story | current PGT-7000'],
+  push: ['pull: 1 pushed, 1 nudges', 'push from a terminal: 2 pushed, 2 nudges', 'he asks if the ticket is done'],
+  recall: ['done list (newest first, max 5): A-6,A-5,A-4,A-3,A-2', 'event: recall prog 0.8 | current A-4 | done now A-6,A-5,A-3,A-2'],
+  settings: ['New ticket 4750: Bug', 'New ticket 4800: User Story', 'Edited 4521: now Bug', 'about 5h of work (L)'],
+  tests: ['"npm test" started: nervous waiting', '"npm test" failed (exit 1)', '"npm test" passed'],
+  place: ['pick: Leeds (England, United Kingdom) | Leeds (Alabama, United States)', "now in Leeds. He'll keep the Scots to himself.", 'saved: 53.7965 -1.5478', 'second start asks: nothing', "now in Inverness. He'll speak Scots, being local.", 'Try a bigger place nearby? | unchanged 57.4791', "warn: Couldn't look that up", 'already set by hand, asks: nothing'],
+  rename: ['Glasgow, old workshop.dialogue plain: plain', 'then tock.dialogue scottish: Scottish'],
+  voice: ['Glasgow: Scottish', 'London: plain', 'London, set to scottish: Scottish', 'Glasgow, set to plain: plain'],
+  whose: ['which you\'ve been working on): the robot blows up', 'which you haven\'t touched and were already failing: not yours', 'newly failing: tests/test_tariffs.py', "couldn't tell which tests failed"],
+};
+
+let failed = 0;
+const ok = (name) => console.log(`  ok    ${name}`);
+const bad = (name, why) => { failed++; console.log(`  FAIL  ${name}\n        ${why.split('\n').join('\n        ')}`); };
+
+console.log('Syntax');
+for (const f of ['extension.js', 'media/scene.js', 'media/bar.js']) {
+  const r = spawnSync(process.execPath, ['--check', path.join(root, f)], { encoding: 'utf8' });
+  r.status === 0 ? ok(f) : bad(f, r.stderr.trim());
+}
+try { JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); ok('package.json'); } catch (e) { bad('package.json', e.message); }
+
+console.log('Extension (fake VS Code)');
+for (const [name, lines] of Object.entries(expect)) {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'host', name + '.js')], { encoding: 'utf8', timeout: 120000 });
+  const out = (r.stdout || '') + (r.stderr || '');
+  const missing = lines.filter((l) => !out.includes(l));
+  if (r.status !== 0) bad(name, `exited ${r.status}\n${out.trim().split('\n').slice(-6).join('\n')}`);
+  else if (missing.length) bad(name, 'missing: ' + missing.join(' / '));
+  else ok(name);
+}
+
+if (!process.argv.includes('--quick')) {
+  console.log('Scene (chaos test in a headless browser)');
+  const r = spawnSync('python3', [path.join(__dirname, 'chaos.py'), ...(process.env.CHAOS_ARGS || '3 60').split(' ')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * 60000 });
+  process.stdout.write((r.stdout || '').split('\n').filter((l) => l.trim()).map((l) => l + '\n').join(''));
+  if (r.status !== 0) { failed++; if (!r.stdout) console.log(`  FAIL  chaos test did not run: ${(r.stderr || '').trim().split('\n').slice(-3).join(' | ')}`); }
+}
+
+console.log(failed ? `\n${failed} failed` : '\nAll passed');
+process.exit(failed ? 1 : 0);

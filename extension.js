@@ -1,0 +1,1007 @@
+// Tock the Tinkerer — extension host side.
+//
+// Two halves talk to each other:
+//   extension.js (this file) runs inside VS Code. It can see your edits, git,
+//     the terminal and the network, but it can't draw anything.
+//   media/scene.js runs inside a webview (a sandboxed mini web page). It draws
+//     the workshop, but it can't see VS Code at all.
+// They talk by posting messages. This file works out *what is happening*;
+// the scene decides *how that looks*.
+//
+// Everything it notices is written to Output → Tock, so you can see why
+// he did (or didn't) react to something.
+
+const vscode = require('vscode');
+
+const TICK_MS = 3000;          // how often we re-assess activity
+const EDIT_WINDOW_MS = 45000;  // activity is measured over this rolling window
+// ---------- team settings: ticket IDs, branch names, kinds of job, points ----------
+// The five robots. Each kind of job in settings is drawn as one of these.
+const ROBOT_KEYS = { bug: 0, story: 1, spike: 3, chore: 4, subtask: 5 };
+const DEFAULT_KINDS = [['Story', 'story'], ['Bug', 'bug'], ['Subtask', 'subtask'], ['Spike', 'spike'], ['Chore', 'chore']];
+const DEFAULT_PREFIXES = { feat: 'story', feature: 'story', story: 'story', fix: 'bug', bug: 'bug', bugfix: 'bug', hotfix: 'bug', spike: 'spike', research: 'spike', poc: 'spike', explore: 'spike', chore: 'chore', debt: 'chore', refactor: 'chore', cleanup: 'chore', tidy: 'chore', subtask: 'subtask', 'sub-task': 'subtask' };
+// Your team's kinds of job, in the order the bar shows them: [{ name, robot }]
+function kinds() {
+  const raw = cfg().get('ticketTypes');
+  const list = (Array.isArray(raw) ? raw : [])
+    .map((k) => ({ name: String((k && k.name) || '').trim().slice(0, 24), robot: ROBOT_KEYS[String((k && k.robot) || '').toLowerCase()] }))
+    .filter((k) => k.name && k.robot !== undefined);
+  return list.length ? list : DEFAULT_KINDS.map(([name, r]) => ({ name, robot: ROBOT_KEYS[r] }));
+}
+const kindName = (b) => (b && b.kind) || ((kinds().find((k) => k.robot === b.type) || {}).name) || TYPE_LABELS[b.type] || 'Story';
+// The points scale: numbers (1, 2, 3, 5...) or labels with a size ("M=3"). Empty means no points.
+function pointsScale() {
+  const raw = cfg().get('points');
+  const arr = Array.isArray(raw) ? raw : [1, 2, 3, 5, 8, 13];
+  return arr.map((p) => {
+    if (typeof p === 'number') return { label: String(p), value: p };
+    const m = /^\s*([^=]+?)\s*=\s*([\d.]+)\s*$/.exec(String(p));
+    if (m) return { label: m[1], value: +m[2] };
+    const n = Number(p);
+    return Number.isFinite(n) ? { label: String(p).trim(), value: n } : null;
+  }).filter((p) => p && p.value > 0).slice(0, 12);
+}
+const pointsFor = (v) => pointsScale().find((p) => p.value === Number(v)) || null;
+const ptsText = (b) => (b.points ? ` (${b.pointsLabel || b.points}${/^\d+(\.\d+)?$/.test(String(b.pointsLabel || b.points)) ? ' points' : ''})` : '');
+// How ticket IDs look, for spotting them in branch names
+function ticketRe() {
+  try { return new RegExp(cfg().get('ticketPattern') || '[A-Z][A-Z0-9]+-\\d+'); } catch (_) { return /[A-Z][A-Z0-9]+-\d+/; }
+}
+const TYPE_NAMES = ['beetle-bot (bug)', 'walker (story)', 'wheelie (task)', 'flyer (spike)', 'sweeper (chore)', 'tiny walker (subtask)'];
+const TYPE_KEYS = ['bug', 'story', 'task', 'spike', 'chore', 'subtask'];
+const TYPE_LABELS = ['Bug', 'Story', 'Task', 'Spike', 'Chore', 'Subtask'];
+const DEFAULT_HOURS = { story: 4, bug: 0.75, subtask: 1.5, spike: 2, chore: 1, task: 2 };
+// How many commits each kind of job usually takes: each commit moves the robot
+// on by roughly its share, so a one-line bug fix and a commit nearly finishes it.
+const EXPECTED_COMMITS = { story: 6, bug: 1.5, subtask: 2, spike: 2, chore: 1.5, task: 3 };
+function commitsFor(type, points) {
+  if (points > 0) return Math.max(1, points * 1.5);
+  return EXPECTED_COMMITS[TYPE_KEYS[type]] || 3;
+}
+
+// Roughly how many files each kind of job touches: each new file changed on a
+// ticket (by you or an agent) moves the robot on by its share. A one-point bug
+// is basically built after a file or two; a story needs a fair few.
+const EXPECTED_FILES = { story: 8, bug: 2, subtask: 3, spike: 3, chore: 2, task: 4 };
+function filesFor(type, points) {
+  if (points > 0) return Math.max(1.5, points * 1.5);
+  return EXPECTED_FILES[TYPE_KEYS[type]] || 4;
+}
+// A file changed for the current ticket: the first time, it counts towards the robot.
+// Returns the new progress, or null if it didn't count.
+function touchFile(uri) {
+  const s = getState(), b = currentBuild(s);
+  if (!b) return null;
+  b.files = b.files || [];
+  if (b.files.includes(uri)) return null;
+  b.files.push(uri);
+  if (b.files.length > 300) b.files = b.files.slice(-300);
+  const share = Math.min(0.6, 0.8 / filesFor(b.type, b.points));
+  b.prog = Math.min(0.98, b.prog + (1 - b.prog) * share);
+  setState(s);
+  send({ type: 'progress', prog: b.prog });
+  return b.prog;
+}
+const builtPct = (p) => Math.round(Math.min(1, p / 0.8) * 100);
+
+// Roughly how many hours of hands-on work a robot takes: story points if you
+// gave them, otherwise by the kind of job.
+function hoursFor(type, points) {
+  if (points > 0) return points * Math.max(0.1, cfg().get('hoursPerPoint', 1));
+  const table = Object.assign({}, DEFAULT_HOURS, cfg().get('hoursPerType') || {});
+  return Math.max(0.25, Number(table[TYPE_KEYS[type]]) || 4);
+}
+
+let ctx;
+let view = null;
+let out;
+
+// rolling activity data
+let edits = [];
+let editedUris = new Map(); // files you've changed this session (address -> uri); only their errors count
+const baseline = new Map(); // errors each file already had when you first edited it
+const touched = new Map();  // the lines you've changed in each file
+let lastEditAt = 0, broken = false, testsFailing = false;
+let focused = vscode.window.state.focused;
+let unfocusedSince = focused ? 0 : Date.now();
+let highSince = 0;
+let workingSince = 0;
+let focusMs = 0;
+let asked = false;
+let lastBranchChange = 0;
+let lastSent = { level: -1, away: null, heat: -1 };
+let override = null;
+let saveCounter = 0;
+let wasAwake = false;
+
+let weather = null;
+let sun = null;
+
+// Settings live under "tock". Anything still set under the old "workshop" name (from before the rename) is used
+// until the same setting is set under "tock".
+const cfg = () => {
+  const now = vscode.workspace.getConfiguration('tock'), old = vscode.workspace.getConfiguration('workshop');
+  return {
+    get(k, d) {
+      const i = now.inspect ? now.inspect(k) : null;
+      if (i && [i.globalValue, i.workspaceValue, i.workspaceFolderValue].some((v) => v !== undefined)) return now.get(k, d);
+      const v = old.get(k);
+      return v !== undefined ? v : now.get(k, d);
+    },
+  };
+};
+const today = () => new Date().toDateString();
+
+function log(msg) {
+  const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  out.appendLine(`[${time}] ${msg}`);
+}
+
+// ---------- persisted state ----------
+// Builds are keyed by ticket code (or branch name if there's no code) and
+// stored per workspace. Being awake is global: you wind him once a day.
+function getState() {
+  const s = ctx.workspaceState.get('workshop.state', null) || {};
+  return { builds: s.builds || {}, current: s.current || null, outside: s.outside || [], branchMap: s.branchMap || {}, done: s.done || [] };
+}
+function setState(s) { updateStatus(s); return ctx.workspaceState.update('workshop.state', s); }
+const isAwake = () => ctx.globalState.get('workshop.awakeDay') === today();
+const crateList = (s) => Object.entries(s.builds).filter(([k]) => k !== s.current).map(([, b]) => b.type);
+const isMain = (name) => (cfg().get('mainBranches') || []).includes(name);
+const currentBuild = (s) => (s.current && s.builds[s.current]) || null;
+
+// Tells the ticket bar under the scene what's on the bench.
+function updateStatus(s) {
+  s = s || getState();
+  const b = currentBuild(s);
+  const ks = kinds();
+  const kindIndex = (t) => { const n = kindName(t); const i = ks.findIndex((k) => k.name === n); return i >= 0 ? i : Math.max(0, ks.findIndex((k) => k.robot === t.type)); };
+  const tickets = Object.entries(s.builds).map(([id, t]) => ({
+    id, label: t.label || id, type: kindName(t), kind: kindIndex(t), robot: t.type, points: t.points || null,
+  }));
+  const done = (s.done || []).slice().reverse().map((t) => ({ id: t.id, label: t.label || t.id, type: kindName(t), robot: t.type }));
+  send({ type: 'ticketState', label: b ? (b.label || s.current) : null, current: s.current, tickets, done, awake: isAwake(),
+    lastKind: Math.min(ks.length - 1, ctx.globalState.get('workshop.lastKind', 0)), kinds: ks, points: pointsScale() });
+}
+
+// ---------- talking to the scene ----------
+function send(msg) { if (view) view.webview.postMessage(msg); }
+// Note: extra fields go first so they can never overwrite `type`.
+function sendEvent(name, extra) { send(Object.assign({}, extra || {}, { type: 'event', name })); }
+
+function buildMsg(b) { return b ? { type: b.type, prog: b.prog, label: b.label || null } : null; }
+
+function sendInit() {
+  const s = getState();
+  send({
+    type: 'init',
+    awake: isAwake(),
+    seen: !!ctx.globalState.get('workshop.everWound'),
+    scots: scottishVoice(),
+    textSize: cfg().get('textSize', 'medium'),
+    clockedOff: ctx.globalState.get('workshop.sleptDay') === today(), // asleep because you clocked off today, not because it's a new morning
+    build: buildMsg(currentBuild(s)),
+    crate: crateList(s),
+    outside: s.outside,
+    broken,
+    weather,
+    sun,
+  });
+  lastSent = { level: -1, away: null, heat: -1 };
+  const toMins = (v, d) => { const mm = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return mm ? +mm[1] * 60 + +mm[2] : d; };
+  send({ type: 'hours', coreEnd: toMins(cfg().get('coreHoursEnd'), 960), lateAfter: toMins(cfg().get('lateAfter'), 1050) });
+}
+
+function onMessage(m) {
+  switch (m && m.type) {
+    case 'ready': log('Tock panel opened'); sendInit(); updateStatus(); break;
+    case 'startTicket': {
+      const id = String(m.id || '').trim();
+      if (!/^\S{1,20}$/.test(id)) break;
+      const ks = kinds();
+      const k = ks[m.kind] || ks.find((x) => x.robot === m.robot) || ks[0];
+      ctx.globalState.update('workshop.lastKind', ks.indexOf(k));
+      const pt = pointsFor(m.points);
+      setCurrent(id, { type: k.robot, kind: k.name, label: id, wake: true, points: pt ? pt.value : null, pointsLabel: pt ? pt.label : null, fromBar: !getState().builds[id] }); // pair only when it's a new ticket
+      break;
+    }
+    case 'switchTo': {
+      const s = getState();
+      if (m.id && (s.builds[m.id] || (s.done || []).some((d) => d.id === m.id))) setCurrent(m.id, { wake: true }); // switching doesn't re-pair the branch
+      break;
+    }
+    case 'editTicket': {
+      const s = getState();
+      const b = s.builds[m.id];
+      if (!b) break;
+      const ks = kinds();
+      const k = ks[m.kind] || ks.find((x) => x.robot === m.robot) || { name: kindName(b), robot: b.type };
+      const pt = pointsFor(m.points);
+      const robot = k.robot, points = pt ? pt.value : null;
+      const changedType = robot !== b.type;
+      b.type = robot; b.kind = k.name; b.points = points; b.pointsLabel = pt ? pt.label : null;
+      b.hours = hoursFor(robot, points); b.commits = commitsFor(robot, points);
+      setState(s);
+      log(`Edited ${b.label || m.id}: now ${k.name}, a ${TYPE_NAMES[robot]}, about ${Math.round(b.hours * 10) / 10}h of work${ptsText(b)}`);
+      if (changedType) sendEvent(m.id === s.current ? 'retype' : 'crate', { robot, crate: crateList(s) });
+      break;
+    }
+    case 'ticketDone': shipCurrent(); break;
+    case 'clockOffClicked': clockOff(); break;
+    case 'teaBreak': focusMs = 0; asked = false; log('Tea break taken'); sendEvent('breakTaken', { wake: true }); break;
+    case 'wound': ctx.globalState.update('workshop.everWound', true); wasAwake = true; ctx.globalState.update('workshop.awakeDay', today()).then(() => updateStatus()); log('Wound up for the day'); break;
+    case 'slept': wasAwake = false; ctx.globalState.update('workshop.sleptDay', today()); ctx.globalState.update('workshop.awakeDay', null).then(() => updateStatus()); log('He has wound down and gone to sleep'); break;
+    case 'breakTaken': focusMs = 0; asked = false; log('Tea break taken'); break;
+    case 'menu': showMenu(); break;
+  }
+}
+
+class WorkshopView {
+  resolveWebviewView(webviewView) {
+    view = webviewView;
+    webviewView.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(ctx.extensionUri, 'media')],
+    };
+    webviewView.webview.html = html(webviewView.webview);
+    webviewView.webview.onDidReceiveMessage(onMessage);
+    webviewView.onDidDispose(() => { view = null; });
+  }
+}
+
+function html(webview) {
+  const nonce = [...Array(32)].map(() => Math.random().toString(36)[2]).join('');
+  const script = webview.asWebviewUri(vscode.Uri.joinPath(ctx.extensionUri, 'media', 'scene.js'));
+  const barScript = webview.asWebviewUri(vscode.Uri.joinPath(ctx.extensionUri, 'media', 'bar.js'));
+  return `<!DOCTYPE html>
+<html><head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#241913}
+body{display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#bar{flex:none;display:flex;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;align-items:center;gap:8px;padding:6px 8px;background:var(--vscode-panel-background,#1e1e1e);border-top:1px solid var(--vscode-panel-border,#333);font-family:var(--vscode-font-family,system-ui,sans-serif);font-size:var(--vscode-font-size,13px);color:var(--vscode-foreground,#ccc)}
+#bar [hidden]{display:none!important}
+.b-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.b-end{margin-left:auto}
+@keyframes b-nudge{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px var(--vscode-focusBorder,#3794ff)}}
+#bar #b-done.nudge{animation:b-nudge 1.4s ease-in-out infinite}
+.b-hint{opacity:.8}
+.b-label strong{font-family:var(--vscode-editor-font-family,monospace)}
+#bar input,#bar select{font:inherit;color:var(--vscode-input-foreground,#ccc);background:var(--vscode-input-background,#3c3c3c);border:1px solid var(--vscode-input-border,transparent);border-radius:2px;padding:3px 6px;min-height:24px}
+#bar input{width:9em;min-width:5em}
+#bar #b-pts{min-width:4.2em}
+#bar #b-pick{max-width:22em}
+.b-label{opacity:.8}
+#bar input:focus,#bar select:focus,.b-btn:focus-visible{outline:1px solid var(--vscode-focusBorder,#007fd4);outline-offset:-1px}
+.b-btn{font:inherit;color:var(--vscode-button-foreground,#fff);background:var(--vscode-button-background,#0e639c);border:none;border-radius:2px;padding:4px 10px;min-height:24px;cursor:pointer}
+.b-btn:hover{background:var(--vscode-button-hoverBackground,#1177bb)}
+.b-sec{color:var(--vscode-button-secondaryForeground,#fff);background:var(--vscode-button-secondaryBackground,#3a3d41)}
+.b-sec:hover{background:var(--vscode-button-secondaryHoverBackground,#45494e)}
+.b-err{color:var(--vscode-errorForeground,#f48771)}
+#wrap{position:relative}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:pointer}
+.bub{position:absolute;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;line-height:1.4;background:#f3ead2;color:#2b2233;border:2px solid #2b2233;padding:4px 7px;max-width:58%;pointer-events:none;opacity:0;transition:opacity .25s;transform:translate(-50%,-100%)}
+#kb{transform:translate(0,-100%)}
+#bb::before,#bb::after,#kb::before,#kb::after{content:'';position:absolute;top:100%;width:0;height:0;border-style:solid;border-color:transparent}#bb::before{left:calc(var(--tx,50%) - 11px);border-width:9px 0 0 11px;border-top-color:#2b2233}#bb::after{left:calc(var(--tx,50%) - 8px);border-width:5px 0 0 6px;border-top-color:#f3ead2}#kb::before{left:var(--tx,14px);border-width:9px 11px 0 0;border-top-color:#2b2233}#kb::after{left:calc(var(--tx,14px) + 2px);border-width:5px 6px 0 0;border-top-color:#f3ead2}
+</style>
+</head><body>
+<div id="stage"><div id="wrap"><canvas id="w" width="160" height="100"></canvas><div id="bb" class="bub"></div><div id="kb" class="bub"></div></div></div>
+<div id="bar"></div>
+<script nonce="${nonce}" src="${script}"></script>
+<script nonce="${nonce}" src="${barScript}"></script>
+</body></html>`;
+}
+
+// ---------- tickets ----------
+// The kind of job a branch name suggests, from its prefix (feat/, fix/...). Each prefix maps to a
+// robot (story, bug...) or to one of your kinds of job by name. No match: the first kind in the list.
+function kindForBranch(name) {
+  const ks = kinds();
+  const raw = cfg().get('branchPrefixes');
+  const map = raw && typeof raw === 'object' && Object.keys(raw).length ? raw : DEFAULT_PREFIXES;
+  for (const [prefix, what] of Object.entries(map)) {
+    const esc = String(prefix).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+    if (!new RegExp(`(^|/)${esc}[/_-]`, 'i').test(name)) continue;
+    const w = String(what).toLowerCase();
+    const byName = ks.find((k) => k.name.toLowerCase() === w);
+    if (byName) return byName;
+    if (ROBOT_KEYS[w] !== undefined) return ks.find((k) => k.robot === ROBOT_KEYS[w]) || { name: TYPE_LABELS[ROBOT_KEYS[w]], robot: ROBOT_KEYS[w] };
+  }
+  return ks[0];
+}
+
+// Make `id` the ticket on the bench. Creates it if new, restores it if seen before.
+let currentBranch = null;
+function setCurrent(id, opts) {
+  const s = getState();
+  if (opts.fromBar && currentBranch && !isMain(currentBranch) && !ticketRe().test(currentBranch) && s.branchMap[currentBranch] !== id) {
+    s.branchMap[currentBranch] = id;
+    log(`Paired branch ${currentBranch} with ${id}: checking it out will bring this ticket back`);
+    if (s.current === id && s.builds[id]) { setState(s); return; }
+  }
+  if (s.current === id && s.builds[id]) return;
+  const wasDone = !s.builds[id] && (s.done || []).find((d) => d.id === id);
+  if (wasDone) {
+    s.done = s.done.filter((d) => d.id !== id);
+    const { id: _ignored, ...b } = wasDone;
+    b.prog = Math.max(b.prog || 0, 0.8); // it was finished, so it comes back looking finished
+    s.builds[id] = b;
+    const i = (s.outside || []).lastIndexOf(b.type);
+    if (i >= 0) s.outside.splice(i, 1);
+    s.current = id;
+    setState(s);
+    log(`${id} reopened: the ${TYPE_NAMES[b.type]} comes back in through the door`);
+    sendEvent('recall', { robot: b.type, prog: b.prog, label: b.label || null, crate: crateList(s), wake: !!opts.wake });
+    return;
+  }
+  if (s.builds[id]) {
+    s.current = id;
+    setState(s);
+    log(`Back to ${id}: ${TYPE_NAMES[s.builds[id].type]} comes out of the crate`);
+    sendEvent('restore', { robot: s.builds[id].type, prog: s.builds[id].prog, label: s.builds[id].label || null, crate: crateList(s), wake: !!opts.wake });
+    return;
+  }
+  const hours = hoursFor(opts.type, opts.points);
+  s.builds[id] = { type: opts.type, kind: opts.kind || null, prog: 0, label: opts.label || null, branch: opts.branch || null, started: Date.now(), hours, commits: commitsFor(opts.type, opts.points), points: opts.points || null, pointsLabel: opts.pointsLabel || null };
+  s.current = id;
+  setState(s);
+  log(`New ticket ${id}: ${kindName(s.builds[id])}, starting a ${TYPE_NAMES[opts.type]}, about ${Math.round(hours * 10) / 10}h of work${ptsText(s.builds[id])}`);
+  sendEvent('startWork', { robot: opts.type, prog: 0, label: opts.label || null, crate: crateList(s), wake: !!opts.wake });
+}
+
+function ship(id, why, wake) {
+  const s = getState();
+  const b = s.builds[id];
+  if (!b) return false;
+  delete s.builds[id];
+  for (const [br, tid] of Object.entries(s.branchMap)) if (tid === id) delete s.branchMap[br];
+  const wasCurrent = s.current === id;
+  if (wasCurrent) s.current = null;
+  s.outside = (s.outside || []).concat(b.type).slice(-5);
+  s.done = (s.done || []).filter((d) => d.id !== id).concat(Object.assign({ id }, b)).slice(-5);
+  setState(s);
+  log(`${id} done (${why}): the ${TYPE_NAMES[b.type]} walks out the door`);
+  sendEvent('ship', { robot: b.type, fromBench: wasCurrent, crate: crateList(s), wake: !!wake });
+  return true;
+}
+
+async function startTicketFlow() {
+  const code = await vscode.window.showInputBox({
+    title: 'Start a ticket',
+    prompt: 'Your ticket ID, as your team writes it',
+    placeHolder: 'Your ticket ID',
+    validateInput: (v) => (/^\S{1,20}$/.test(v.trim()) ? null : 'Enter your ticket ID: no spaces, up to 20 characters'),
+  });
+  if (!code) return;
+  const kind = await vscode.window.showQuickPick(
+    [
+      { label: 'Story', description: 'walker', type: 1 },
+      { label: 'Bug', description: 'beetle-bot', type: 0 },
+      { label: 'Subtask', description: 'tiny walker', type: 5 },
+      { label: 'Spike', description: 'flyer', type: 3 },
+      { label: 'Chore', description: 'sweeper', type: 4 },
+    ],
+    { title: `What kind of job is ${code.trim()}?` },
+  );
+  if (!kind) return;
+  const id = code.trim();
+  setCurrent(id, { type: kind.type, label: id, wake: true });
+}
+
+function shipCurrent() {
+  const s = getState();
+  if (!s.current || !ship(s.current, 'marked done', true)) vscode.window.showInformationMessage('Nothing on the bench to send off.');
+}
+
+async function showMenu() {
+  const s = getState();
+  const b = currentBuild(s);
+  const items = [
+    { label: '$(add) Start a ticket…', run: startTicketFlow },
+  ];
+  if (b) items.push({ label: `$(check) ${b.label || s.current} is done`, description: 'send the robot off', run: shipCurrent });
+  items.push(
+    { label: '$(coffee) Tea break', run: () => { focusMs = 0; asked = false; sendEvent('breakTaken', { wake: true }); } },
+    { label: '$(debug-stop) Clock off', description: 'he tidies up and winds down for the night', run: clockOff },
+    { label: '$(location) Set your location…', description: 'weather, daylight and how he talks', run: setPlace },
+    { label: '$(play) Play a test event…', run: demo },
+    { label: '$(output) Show what he has noticed', description: 'Output → Tock', run: () => out.show(true) },
+  );
+  const p = await vscode.window.showQuickPick(items, { title: 'Tock' });
+  if (p) p.run();
+}
+
+function clockOff() {
+  if (!isAwake()) { vscode.window.showInformationMessage("He's already asleep."); return; }
+  log('Clocking off');
+  sendEvent('clockOff');
+}
+
+// ---------- activity ----------
+// VS Code can't tell us "the user is thinking" or "Copilot is working". It can
+// tell us when documents change. Everything below is inference from the rhythm
+// of those changes. A wrong guess means he hammers for a few seconds when he
+// didn't need to, which is fine for a companion.
+const oddSchemes = new Set();
+function onEdit(e) {
+  const doc = e.document;
+  if (!['file', 'untitled', 'vscode-notebook-cell'].includes(doc.uri.scheme)) {
+    // not a normal file: say so once per kind, in case an agent shows up this way
+    if (e.contentChanges.length && !['output', 'vscode-scm', 'git', 'debug', 'walkThroughSnippet', 'vscode-userdata', 'comment'].includes(doc.uri.scheme) && !oddSchemes.has(doc.uri.scheme)) {
+      oddSchemes.add(doc.uri.scheme);
+      log(`Edits in a "${doc.uri.scheme}:" document (not counted). If that's Copilot, tell Claude.`);
+    }
+    return;
+  }
+  if (!e.contentChanges.length) return;
+  // Files reloaded from disk (e.g. after a branch switch) aren't dirty; real edits are.
+  if (!doc.isDirty) return;
+  if (Date.now() - lastBranchChange < 4000) return;
+  const now = Date.now();
+  edits.push(now);
+  typedAt.set(doc.uri.toString(), now);
+  if (doc.uri.scheme === 'file') {
+    const p = touchFile(doc.uri.toString());
+    if (p !== null) log(`New file for this ticket (${String(doc.uri.path || doc.uri.toString()).split('/').pop()}): the robot is now about ${builtPct(p)}% built`);
+  }
+
+  const uri = doc.uri.toString();
+  // Errors already in a file before you touched it don't count: note them the first time you edit it
+  if (!baseline.has(uri)) baseline.set(uri, new Set(errorsIn(doc.uri).map(errKey)));
+  editedUris.set(uri, doc.uri);
+  // Keep track of which lines you've changed, nudging them along as lines are added or removed above
+  let lines = touched.get(uri) || [];
+  for (const ch of e.contentChanges) {
+    if (!ch.range) continue;
+    const start = ch.range.start.line, end = ch.range.end.line, added = (ch.text.match(/\n/g) || []).length;
+    const delta = added - (end - start);
+    lines = lines.filter((l) => l < start || l > end).map((l) => (l > end ? l + delta : l));
+    for (let l = start; l <= start + added; l++) lines.push(l);
+  }
+  touched.set(uri, Array.from(new Set(lines)).slice(-400));
+  lastEditAt = now;
+}
+
+const errKey = (d) => `${typeof d.code === 'object' && d.code ? d.code.value : d.code}|${d.message}`;
+function errorsIn(uri) {
+  try { return vscode.languages.getDiagnostics(uri).filter((d) => d.severity === vscode.DiagnosticSeverity.Error); } catch (_) { return []; }
+}
+// Type-checker complaints, as opposed to code that's actually broken. TypeScript
+// numbers its syntax errors 1000-1999 and its type errors 2000 and up; Python's
+// type checkers tag theirs with "report..." rule names.
+function isTypeError(d) {
+  const src = String(d.source || '').toLowerCase();
+  const code = typeof d.code === 'object' && d.code ? d.code.value : d.code;
+  if (['ts', 'typescript', 'js', 'javascript'].includes(src)) return Number(code) >= 2000;
+  if (['pylance', 'pyright', 'basedpyright'].includes(src)) return /^report/i.test(String(code || ''));
+  if (src === 'mypy') return true;
+  return false;
+}
+// The errors that count: new since you started on the file, on or right next to a line
+// you've changed, and (unless you turn it off) not just the type checker being strict.
+function errorsThatCount() {
+  const skipTypes = cfg().get('ignoreTypeErrors', true);
+  let n = 0;
+  for (const [u, uri] of editedUris) {
+    const base = baseline.get(u) || new Set(), lines = touched.get(u) || [];
+    for (const d of errorsIn(uri)) {
+      if (base.has(errKey(d))) continue;
+      if (skipTypes && isTypeError(d)) continue;
+      const l = d.range.start.line;
+      if (!lines.some((t) => Math.abs(t - l) <= 1)) continue;
+      n++;
+    }
+  }
+  return n;
+}
+
+// Errors in the files you've touched, once you've stopped typing for a bit
+// (so half-typed lines don't count), or a failing test run, and the robot
+// on the bench blows up. When they're all gone, it's quietly put back together.
+function checkBroken() {
+  try { checkBrokenNow(); } catch (err) { log('Could not check for errors: ' + err.message); }
+}
+function checkBrokenNow() {
+  const now = Date.now();
+  const errs = errorsThatCount();
+  const settled = now - lastEditAt > 15000;
+  const nowBroken = broken ? errs > 0 : errs > 0 && settled;
+  if (nowBroken === broken) return;
+  broken = nowBroken;
+  if (broken) log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot on the bench blows up`);
+  else log('All clear again: the robot is quietly put back together');
+  sendEvent(broken ? 'broke' : 'fixed');
+}
+
+const LEVEL_NAMES = ['thinking', 'pottering', 'working', 'in the zone'];
+function tick() {
+  const now = Date.now();
+  edits = edits.filter((t) => now - t < EDIT_WINDOW_MS);
+  const n = edits.length;
+
+  let level = n === 0 ? 0 : n < 15 ? 1 : 2;
+  if (n >= 15) { if (!workingSince) workingSince = now; } else workingSince = 0;
+  if (n >= 45) { if (!highSince) highSince = now; } else highSince = 0;
+  if ((workingSince && now - workingSince > 5 * 60000) || (highSince && now - highSince > 60000)) level = 3;
+  try { checkAgent(now); } catch (err) { log('Could not check for agent edits: ' + err.message); }
+  if (agentOn) level = Math.max(level, agentBurst >= 8 ? 3 : 2);
+  if (override && now < override.until) level = override.level; else override = null;
+
+  const away = !focused && unfocusedSince > 0 && now - unfocusedSince > 5 * 60000;
+
+  const breakMs = Math.max(5, cfg().get('breakMinutes', 50)) * 60000;
+  if (focused && (n > 0 || level > 0)) focusMs += TICK_MS;
+  if (away) { focusMs = 0; asked = false; }
+  if (focusMs > breakMs && !asked) { asked = true; log('Long stretch without a break: the kettle is offering a cuppa'); sendEvent('kettleAsk'); }
+  const heat = Math.round(Math.min(1, focusMs / breakMs) * 10) / 10;
+
+  checkBroken();
+
+  // Build speed: "Build hours" is roughly how long of steady work finishes a
+  // robot. It approaches done but never quite gets there until you press Done.
+  const s = getState();
+  const b = currentBuild(s);
+  if (b && isAwake() && focused) {
+    const hours = b.hours || hoursFor(b.type, null);
+    const base = -Math.log(1 - 0.8) / ((hours * 3600e3) / TICK_MS); // looks finished at 80%, after about `hours` of work
+    const r = base * [0, 0.5, 1, 1.5][level];
+    b.prog = Math.min(0.98, b.prog + r * (1 - b.prog));
+    if (++saveCounter % 10 === 0) { ctx.workspaceState.update('workshop.state', s); updateStatus(s); }
+    send({ type: 'progress', prog: b.prog });
+  }
+
+  if (level !== lastSent.level || away !== lastSent.away || heat !== lastSent.heat) {
+    if (level !== lastSent.level) log(`Activity: ${LEVEL_NAMES[level]} (${n} edits in the last 45s${agentOn ? ', agent working' : ''})`);
+    if (away !== lastSent.away && away) log('VS Code not focused for 5 minutes: he looks out the window');
+    lastSent = { level, away, heat };
+    send({ type: 'activity', level, away, heat });
+  }
+}
+
+// ---------- agents ----------
+// A Copilot agent mostly writes files straight to disk (and pressing Keep saves them),
+// so it barely shows up as typing. Instead: watch for files changing on disk that you
+// haven't been typing in. Several in a minute (or one while you're not typing at all)
+// is an agent at work. Git checkouts and pulls, and build/dependency folders, are left out.
+const IGNORE_DIRS = /[\\/](node_modules|\.git|dist|build|out|target|bin|obj|\.next|\.nuxt|coverage|__pycache__|\.venv|venv|\.vscode-test|\.turbo|\.cache)[\\/]/;
+const typedAt = new Map();   // file -> when you last typed in it
+let diskChanges = [];        // { uri, at } not yet judged
+let agentFiles = new Map();  // file -> when an agent last changed it
+let agentUntil = 0, agentOn = false, lastGitOp = 0, agentBurst = 0;
+function onDiskChange(uri) {
+  if (uri.scheme !== 'file' || IGNORE_DIRS.test(uri.fsPath) || /\.(log|lock|tmp|swp)$/i.test(uri.fsPath)) return;
+  diskChanges.push({ uri: uri.toString(), at: Date.now() });
+  if (diskChanges.length > 500) diskChanges = diskChanges.slice(-500);
+}
+function checkAgent(now) {
+  // judge changes once they're a few seconds old, so a checkout or pull has had time to show up
+  const ready = diskChanges.filter((c) => now - c.at > 4000);
+  diskChanges = diskChanges.filter((c) => now - c.at <= 4000);
+  const fresh = [];
+  for (const c of ready) {
+    if (Math.abs(c.at - lastGitOp) < 8000 || Math.abs(c.at - lastBranchChange) < 8000) continue; // git did that
+    if (now - (typedAt.get(c.uri) || 0) < 120000) continue;                                      // your own file and save
+    if (!agentFiles.has(c.uri) || now - agentFiles.get(c.uri) > 60000) fresh.push(c.uri);
+    agentFiles.set(c.uri, c.at);
+  }
+  for (const [u, at] of agentFiles) if (now - at > 60000) agentFiles.delete(u);
+  const recentTyping = edits.some((t) => now - t < 60000);
+  const looksLikeAgent = agentFiles.size >= 2 || (agentFiles.size === 1 && !recentTyping);
+  if (fresh.length && looksLikeAgent) {
+    agentUntil = now + 3 * 60000;
+    agentBurst += fresh.length;
+    let p = null;
+    for (const u of fresh) { const q = touchFile(u); if (q !== null) p = q; }
+    log(`Agent: ${fresh.length} more file${fresh.length === 1 ? '' : 's'} changed on disk that you weren't typing in (${agentFiles.size} in the last minute)${p !== null ? `: the robot is now about ${builtPct(p)}% built` : ''}`);
+    if (!agentOn) { agentOn = true; sendEvent('agent', { on: true }); }
+  }
+  if (agentOn && now > agentUntil) { agentOn = false; agentBurst = 0; log('Agent: gone quiet'); sendEvent('agent', { on: false }); }
+}
+
+// ---------- git ----------
+function onBranch(name) {
+  lastBranchChange = Date.now();
+  if (!name) { log('Git: detached HEAD, ignoring'); return; }
+  currentBranch = name;
+  const key = (name.match(ticketRe()) || [])[0];
+  if (key) { const k = kindForBranch(name); log(`Git: on branch ${name}, ticket ${key}`); setCurrent(key, { type: k.robot, kind: k.name, label: key, branch: name }); return; }
+  if (isMain(name)) { log(`Git: on ${name}, which counts as a main branch. Bench stays as it is.`); return; }
+  const paired = getState().branchMap[name];
+  if (paired && getState().builds[paired]) { log(`Git: on branch ${name}, paired with ${paired}`); setCurrent(paired, {}); return; }
+  log(`Git: on ${name}. No ticket ID in it, so the bench stays as it is (start a ticket from the bar to pair them)`);
+}
+
+let lastPush = 0;
+function onPush(branch, up) {
+  const now = Date.now();
+  if (now - lastPush < 120000) return; // one remark per push, however many refreshes it takes
+  lastPush = now;
+  const b = currentBuild(getState());
+  log(`Git: pushed ${branch} to ${up || 'the remote'}${b ? ': he asks if the ticket is done' : ''}`);
+  sendEvent('pushed', { ticket: !!b, main: isMain(branch) });
+  if (b && !isMain(branch)) send({ type: 'nudgeDone' });
+}
+
+function onCommit(branch, wake) {
+  if (agentOn) { agentOn = false; agentBurst = 0; agentUntil = 0; log('Agent: committed, so that run is over'); sendEvent('agent', { on: false }); }
+  const s = getState();
+  const b = currentBuild(s);
+  if (b) {
+    const share = Math.min(0.9, 0.8 / (b.commits || commitsFor(b.type, null)));
+    b.prog = Math.min(0.98, b.prog + (1 - b.prog) * share);
+    setState(s); send({ type: 'progress', prog: b.prog });
+    log(`Git: new commit on ${branch}: the robot is now about ${Math.round(Math.min(1, b.prog / 0.8) * 100)}% built`);
+  } else log(`Git: new commit on ${branch}`);
+  sendEvent('commit', { wake: !!wake });
+}
+
+async function localBranches(repo) {
+  try {
+    if (typeof repo.getRefs === 'function') {
+      const refs = await repo.getRefs({});
+      return refs.filter((r) => r.type === 0).map((r) => r.name);
+    }
+  } catch (_) { /* fall through */ }
+  return (repo.state.refs || []).filter((r) => r.type === 0).map((r) => r.name);
+}
+
+// A ticket branch deleted locally (usual after merging) means that robot is done.
+let deleteCheck = null;
+function checkDeleted(repo) {
+  clearTimeout(deleteCheck);
+  deleteCheck = setTimeout(async () => {
+    const names = await localBranches(repo);
+    if (!names.length) return;
+    const s = getState();
+    for (const [id, b] of Object.entries(s.builds)) {
+      if (b.branch && id !== s.current && !names.includes(b.branch)) ship(id, `branch ${b.branch} deleted`);
+    }
+  }, 1500);
+}
+
+async function initGit() {
+  const ext = vscode.extensions.getExtension('vscode.git');
+  if (!ext) { log('Git: the built-in git extension is not available'); return; }
+  const exports = ext.isActive ? ext.exports : await ext.activate();
+  const api = exports.getAPI(1);
+  const watch = (repo) => {
+    log(`Git: watching ${repo.rootUri ? repo.rootUri.fsPath : 'a repository'}`);
+    let lastBranch = repo.state.HEAD && repo.state.HEAD.name;
+    let lastCommit = repo.state.HEAD && repo.state.HEAD.commit;
+    const upOf = (h) => (h && h.upstream ? `${h.upstream.remote}/${h.upstream.name}` : null);
+    let lastAhead = repo.state.HEAD ? repo.state.HEAD.ahead : undefined;
+    let lastUp = upOf(repo.state.HEAD);
+    if (lastBranch) onBranch(lastBranch);
+    ctx.subscriptions.push(repo.state.onDidChange(() => {
+      const h = repo.state.HEAD;
+      if (!h) return;
+      if (h.name !== lastBranch || (h.commit && h.commit !== lastCommit)) lastGitOp = Date.now();
+      // A push, from anywhere: same branch and commit, and either it was ahead of the
+      // remote and now isn't, or it's just been given a remote for the first time.
+      const up = upOf(h);
+      if (h.name === lastBranch && h.commit === lastCommit && ((lastAhead > 0 && h.ahead === 0) || (!lastUp && up))) onPush(h.name, up);
+      lastAhead = h.ahead; lastUp = up;
+      if (h.name !== lastBranch) {
+        lastBranch = h.name; lastCommit = h.commit;
+        onBranch(h.name);
+      } else if (h.commit && h.commit !== lastCommit) {
+        const prev = lastCommit; lastCommit = h.commit;
+        if (prev) onCommit(h.name);
+      }
+      checkDeleted(repo);
+    }));
+  };
+  log(`Git: ${api.repositories.length} repositor${api.repositories.length === 1 ? 'y' : 'ies'} open`);
+  api.repositories.forEach(watch);
+  ctx.subscriptions.push(api.onDidOpenRepository(watch));
+}
+
+// ---------- tests ----------
+function isTestRun(label) {
+  const DEFAULT = 'test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test';
+  try { return new RegExp(cfg().get('testCommandPattern') || DEFAULT, 'i').test(label); } catch (_) { return false; }
+}
+// A test run starting: he gets nervous and the robot paces about until the result comes in
+let testRunning = false;
+const testOutput = new WeakMap(); // terminal run -> promise of its output text
+function testStarted(label, source, execution) {
+  if (!isTestRun(label)) return;
+  testRunning = true;
+  if (execution && typeof execution.read === 'function') {
+    testOutput.set(execution, (async () => {
+      let buf = '';
+      try { for await (const d of execution.read()) { if (buf.length < 400000) buf += d; } } catch (_) { /* output not available */ }
+      return buf;
+    })());
+  }
+  log(`${source} "${label.slice(0, 60)}" started: nervous waiting`);
+  sendEvent('testStart');
+}
+// Which test files failed, from the runner's output (Jest, Vitest, pytest, Playwright, Go, Mocha with paths...)
+function failingFiles(text) {
+  const clean = String(text || '').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b\][^\x07]*\x07/g, '');
+  const out = new Set();
+  const FILE = /([\w@./\\-]+\.(?:test|spec)\.[cm]?[jt]sx?|[\w@./\\-]*test_[\w-]+\.py|[\w@./\\-]+_test\.(?:py|go)|[\w@./\\-]+Tests?\.(?:cs|java|kt))/g;
+  for (const line of clean.split(/\r?\n/)) {
+    if (!/\bFAIL(?:ED|ING|URE)?\b|✕|✗|×|\bfailed\b/i.test(line)) continue;
+    for (const m of line.matchAll(FILE)) out.add(m[1].replace(/\\/g, '/').replace(/^\.\//, ''));
+  }
+  return [...out];
+}
+// The bare name of the thing a test is about: src/meter.test.ts -> meter, tests/test_meter.py -> meter
+const stemOf = (f) => String(f).split(/[\\/]/).pop().toLowerCase().replace(/\.[^.]+$/, '').replace(/\.(test|spec)$/, '').replace(/^test_/, '').replace(/_test$/, '').replace(/tests?$/, '');
+let lastFailing = null; // test files failing on the previous run (null before any run)
+function whoseFailure(failing) {
+  if (!failing.length) return { mine: true, why: "couldn't tell which tests failed" };
+  const yours = new Set();
+  const b = currentBuild(getState());
+  for (const u of [...editedUris.keys(), ...((b && b.files) || [])]) yours.add(stemOf(u));
+  const related = failing.filter((f) => yours.has(stemOf(f)));
+  if (related.length) return { mine: true, why: `failing in ${related.slice(0, 3).join(', ')}, which you've been working on` };
+  const fresh = lastFailing ? failing.filter((f) => !lastFailing.has(f)) : [];
+  if (fresh.length) return { mine: true, why: `newly failing: ${fresh.slice(0, 3).join(', ')}` };
+  return { mine: false, why: `only ${failing.slice(0, 3).join(', ')}${failing.length > 3 ? '…' : ''}, which you haven't touched${lastFailing ? ' and were already failing' : ''}` };
+}
+async function testResult(label, code, source, execution) {
+  if (code === undefined || code === null) return;
+  if (!isTestRun(label)) return;
+  let output = '';
+  if (execution && testOutput.has(execution)) output = await Promise.race([testOutput.get(execution), new Promise((r) => setTimeout(() => r(''), 1500))]);
+  testRunning = false;
+  const wasFailing = testsFailing;
+  log(`${source} "${label.slice(0, 60)}" ${code === 0 ? 'passed' : 'failed (exit ' + code + ')'}`);
+  if (code === 0) { const s = getState(); const b = currentBuild(s); if (b) { b.prog = Math.min(0.98, b.prog + (1 - b.prog) * 0.05); setState(s); send({ type: 'progress', prog: b.prog }); } }
+  testsFailing = code !== 0;
+  sendEvent(code === 0 ? 'pass' : 'fail', { wasFailing });
+  if (!testsFailing) { lastFailing = new Set(); return; }
+  // failing: if it looks like yours, it blows up (and he patches it up straight after so it can be run again);
+  // if it's only someone else's tests, the robot's fine and it wisnae him
+  const failing = failingFiles(output);
+  const verdict = whoseFailure(failing);
+  lastFailing = new Set(failing);
+  if (verdict.mine) { log(`Tests failing${wasFailing ? ' again' : ''} (${verdict.why}): the robot blows up, then gets patched up for another go`); sendEvent('broke', { tests: true, again: wasFailing }); }
+  else { log(`Tests failing, but ${verdict.why}: not yours, so the robot's fine`); sendEvent('notMine'); }
+  checkBroken();
+}
+
+// ---------- voice ----------
+// Scottish lines if you're in Scotland (by the location setting), plainer ones otherwise; or set it outright.
+function inScotland(lat, lon) {
+  if (!(lat > 54.6 && lat < 61 && lon > -8.7 && lon < -0.7)) return false;
+  if (lon < -5.3 && lat < 55.4) return false;                       // Northern Ireland
+  if (lon > -3.1) return lat > 54.98 + ((lon + 3.05) / 1.02) * 0.82; // east of the Solway, north of the border line to Berwick
+  return true;
+}
+function scottishVoice() {
+  const v = cfg().get('dialogue', 'auto');
+  if (v === 'scottish') return true;
+  if (v === 'plain') return false;
+  return inScotland(Number(cfg().get('latitude')), Number(cfg().get('longitude')));
+}
+
+// ---------- where he lives ----------
+// The weather in his window, when it gets dark, and whether he speaks Scots all come from a place.
+// Until you pick one, the workshop is in Glasgow. Asked once, on first run; "Tock: Set your location…" changes it.
+function placeIsSet() {
+  const now = vscode.workspace.getConfiguration('tock'), old = vscode.workspace.getConfiguration('workshop');
+  const i = now.inspect ? now.inspect('latitude') : null;
+  return !!(i && [i.globalValue, i.workspaceValue, i.workspaceFolderValue].some((v) => v !== undefined)) || old.get('latitude') !== undefined;
+}
+async function lookUpPlace(name) { // Open-Meteo's free geocoder: the same people as the weather, no key
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 8000);
+  try {
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=8&language=en&format=json`, { signal: ac.signal });
+    const j = await res.json();
+    return (j.results || []).filter((r) => typeof r.latitude === 'number' && typeof r.longitude === 'number');
+  } finally { clearTimeout(timer); }
+}
+async function setPlace() {
+  for (;;) {
+    const q = await vscode.window.showInputBox({ title: 'Where are you?', prompt: 'Your town or city: for the weather in his window and when it gets dark', placeHolder: 'e.g. Glasgow, Leeds, Toronto', ignoreFocusOut: true });
+    if (!q || !q.trim()) return false;
+    let found;
+    try { found = await lookUpPlace(q.trim()); } catch (err) {
+      log(`Set your location: couldn't reach the place lookup (${err && err.name === 'AbortError' ? 'timed out' : 'blocked or offline'})`);
+      const a = await vscode.window.showWarningMessage("Couldn't look that up (offline, or blocked by a proxy). You can type a latitude and longitude into Tock's settings instead.", 'Open settings');
+      if (a) vscode.commands.executeCommand('workbench.action.openSettings', 'tock.latitude');
+      return false;
+    }
+    if (!found.length) {
+      const a = await vscode.window.showInformationMessage(`Couldn't find "${q.trim()}". Try a bigger place nearby?`, 'Try again');
+      if (a) continue;
+      return false;
+    }
+    const items = found.map((r) => ({ label: r.name, description: [r.admin1, r.country].filter(Boolean).join(', '), r }));
+    const p = items.length === 1 ? items[0] : await vscode.window.showQuickPick(items, { title: 'Which one?', ignoreFocusOut: true });
+    if (!p) return false;
+    const lat = Math.round(p.r.latitude * 1e4) / 1e4, lon = Math.round(p.r.longitude * 1e4) / 1e4;
+    const conf = vscode.workspace.getConfiguration('tock'), target = vscode.ConfigurationTarget ? vscode.ConfigurationTarget.Global : true;
+    await conf.update('latitude', lat, target);
+    await conf.update('longitude', lon, target);
+    await ctx.globalState.update('tock.placeAsked', true);
+    log(`Location set: ${p.label}${p.description ? ', ' + p.description : ''} (${lat}, ${lon})`);
+    const dialogue = cfg().get('dialogue', 'auto'), scots = dialogue === 'scottish' || (dialogue === 'auto' && inScotland(lat, lon));
+    vscode.window.showInformationMessage(`Tock's workshop is now in ${p.label}.` + (dialogue === 'auto' ? (scots ? " He'll speak Scots, being local." : ' He\'ll keep the Scots to himself.') : ''));
+    return true;
+  }
+}
+function askPlaceOnce() {
+  if (ctx.globalState.get('tock.placeAsked') || placeIsSet()) return;
+  setTimeout(async () => {
+    const a = await vscode.window.showInformationMessage("Tock's workshop is in Glasgow. Where's yours? It sets the weather in his window, when it gets dark, and how he talks.", 'Set my location', 'Keep Glasgow');
+    await ctx.globalState.update('tock.placeAsked', true); // once only: any answer, or closing it, counts
+    log(`First run: ${a === 'Set my location' ? 'setting a location' : a ? 'kept Glasgow' : 'closed the location question'}`);
+    if (a === 'Set my location') setPlace();
+  }, 4000);
+}
+
+// ---------- weather & daylight ----------
+function weatherKind(code) {
+  if (code <= 1) return 'clear';
+  if (code <= 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'rain';
+  return 'cloudy';
+}
+
+// Rough sunrise/sunset from latitude and date, for when the weather API is
+// unreachable (e.g. blocked by a work proxy). Good to about 15 minutes.
+function estimateSun(lat, lon, d) {
+  const rad = Math.PI / 180;
+  const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const N = Math.floor((base - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+  const decl = 23.44 * Math.sin((rad * 360 * (284 + N)) / 365);
+  const cosH = Math.max(-1, Math.min(1, -Math.tan(lat * rad) * Math.tan(decl * rad)));
+  const H = Math.acos(cosH) / rad / 15;
+  const noon = 12 - lon / 15;
+  return { rise: base + (noon - H) * 3600e3, set: base + (noon + H) * 3600e3 };
+}
+
+async function refreshWeather() {
+  const lat = cfg().get('latitude'), lon = cfg().get('longitude');
+  sun = estimateSun(lat, lon, new Date());
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,temperature_2m,wind_gusts_10m&daily=sunrise,sunset&timezone=GMT&forecast_days=1`;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 8000);
+    const res = await fetch(url, { signal: ac.signal });
+    clearTimeout(timer);
+    const j = await res.json();
+    const code = j.current.weather_code, gusts = j.current.wind_gusts_10m;
+    weather = { kind: weatherKind(code), temp: typeof j.current.temperature_2m === 'number' ? j.current.temperature_2m : undefined,
+      storm: code >= 95 || (typeof gusts === 'number' && gusts >= 60) }; // thunder, or gusts of 60 km/h and up
+    const rise = Date.parse(j.daily.sunrise[0] + 'Z'), set = Date.parse(j.daily.sunset[0] + 'Z');
+    if (!isNaN(rise) && !isNaN(set)) sun = { rise, set };
+    log(`Weather: ${weather.kind}${weather.storm ? ' (stormy)' : ''}${weather.temp !== undefined ? `, ${Math.round(weather.temp)}°C` : ''}, sunset ${new Date(sun.set).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`);
+  } catch (err) {
+    if (!weather) weather = { kind: 'rain' };
+    log(`Weather: couldn't reach open-meteo.com (${err && err.name === 'AbortError' ? 'timed out' : 'blocked or offline'}), assuming ${weather.kind} and estimating sunset`);
+  }
+  send({ type: 'weather', weather });
+  send({ type: 'sun', sun });
+}
+
+// ---------- test events ----------
+async function demo() {
+  const items = [
+    { label: 'Start a test ticket', run: () => { const n = Math.floor(Math.random() * 9000 + 1000); setCurrent(`TEST-${n}`, { type: [0, 1, 3, 4, 5][n % 5], label: `TEST-${n}`, wake: true }); } },
+    { label: 'Furnace trip', run: () => sendEvent('forge', { wake: true }) },
+    { label: "Someone else's test fails", run: () => { log('Test: failing tests that are not yours'); sendEvent('notMine', { wake: true }); } },
+    { label: 'Tests start running', run: () => { log('Test: tests running'); sendEvent('testStart', { wake: true }); } },
+    { label: 'A push', run: () => { lastPush = 0; onPush(currentBranch || 'feature', 'origin'); } },
+    { label: 'A Copilot agent edits a load of files', run: () => { agentOn = true; agentUntil = Date.now() + 60000; agentBurst = 13; log('Test: agent working for a minute'); sendEvent('agent', { on: true, wake: true }); } },
+    { label: 'Something breaks (errors)', run: () => { broken = true; log('Test: the robot blows up'); sendEvent('broke', { wake: true }); } },
+    { label: 'Errors fixed', run: () => { broken = false; testsFailing = false; log('Test: all clear'); sendEvent('fixed', { wake: true }); } },
+    { label: 'Commit', run: () => onCommit('test', true) },
+    { label: 'Tests pass', run: () => sendEvent('pass', { wake: true }) },
+    { label: 'Tests fail', run: () => sendEvent('fail', { wake: true }) },
+    { label: 'Ticket done', run: () => shipCurrent() },
+    { label: 'Kettle asks for a break', run: () => { asked = true; sendEvent('kettleAsk', { wake: true }); } },
+    { label: 'Activity: thinking (30s)', run: () => { override = { level: 0, until: Date.now() + 30000 }; } },
+    { label: 'Activity: pottering (30s)', run: () => { override = { level: 1, until: Date.now() + 30000 }; } },
+    { label: 'Activity: working (30s)', run: () => { override = { level: 2, until: Date.now() + 30000 }; } },
+    { label: 'Activity: in the zone (30s)', run: () => { override = { level: 3, until: Date.now() + 30000 }; } },
+    { label: 'Marshmallow time', run: () => sendEvent('marshmallow', { wake: true }) },
+    { label: 'Pretend it is dusk', run: () => { const now = Date.now(); sun = { rise: now - 8 * 3600e3, set: now - 3600e3 }; send({ type: 'sun', sun }); } },
+    { label: 'Weather: cycle clear / cloudy / rain / snow / fog', run: () => { const k = ['clear', 'cloudy', 'rain', 'snow', 'fog']; weather = { kind: k[(k.indexOf(weather && weather.kind) + 1) % k.length] }; send({ type: 'weather', weather }); } },
+    { label: 'Put him back to sleep', run: () => { ctx.globalState.update('workshop.awakeDay', null).then(() => { updateStatus(); sendInit(); }); } },
+  ];
+  const p = await vscode.window.showQuickPick(items, { title: 'Play a workshop event' });
+  if (p) { log(`Test event: ${p.label}`); p.run(); }
+}
+
+// ---------- activation ----------
+function activate(context) {
+  ctx = context;
+  out = vscode.window.createOutputChannel('Tock');
+  log('Tock starting');
+
+
+  context.subscriptions.push(
+    out,
+    vscode.window.registerWebviewViewProvider('tock.scene', new WorkshopView(), { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.workspace.onDidChangeTextDocument(onEdit),
+    (() => { const w = vscode.workspace.createFileSystemWatcher('**/*', false, false, true); w.onDidChange(onDiskChange); w.onDidCreate(onDiskChange); return w; })(),
+    vscode.window.onDidChangeWindowState((st) => { focused = st.focused; unfocusedSince = focused ? 0 : Date.now(); }),
+    vscode.tasks.onDidStartTaskProcess((e) => {
+      const t = e.execution.task;
+      const isTestGroup = t.group && t.group.id === 'test';
+      testStarted(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), 'Task');
+    }),
+    vscode.tasks.onDidEndTaskProcess((e) => {
+      const t = e.execution.task;
+      const isTestGroup = t.group && t.group.id === 'test';
+      testResult(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), e.exitCode, 'Task');
+    }),
+    vscode.commands.registerCommand('tock.menu', showMenu),
+    vscode.commands.registerCommand('tock.setPlace', setPlace),
+    vscode.commands.registerCommand('tock.startTicket', startTicketFlow),
+    vscode.commands.registerCommand('tock.ship', shipCurrent),
+    vscode.commands.registerCommand('tock.clockOff', clockOff),
+    vscode.commands.registerCommand('tock.break', () => { focusMs = 0; asked = false; sendEvent('breakTaken'); }),
+    vscode.commands.registerCommand('tock.demo', demo),
+    vscode.commands.registerCommand('tock.showLog', () => out.show(true)),
+    vscode.commands.registerCommand('tock.removeShelved', async () => {
+      const s = getState();
+      const items = Object.entries(s.builds).map(([id, b]) => ({ label: b.label || id, description: `${kindName(b)} · ${Math.round(Math.min(1, b.prog / 0.8) * 100)}% built${id === s.current ? ' · on the bench' : ''}`, id }));
+      if (!items.length) { vscode.window.showInformationMessage('No unfinished tickets.'); return; }
+      const p = await vscode.window.showQuickPick(items, { title: 'Remove a ticket (dropped or handed over). Its robot is scrapped, not shipped.' });
+      if (!p) return;
+      delete s.builds[p.id];
+      for (const [br, tid] of Object.entries(s.branchMap)) if (tid === p.id) delete s.branchMap[br];
+      const wasCurrent = s.current === p.id;
+      if (wasCurrent) s.current = null;
+      await setState(s);
+      log(`Removed ${p.label}`);
+      sendEvent(wasCurrent ? 'clear' : 'crate', { crate: crateList(s) });
+    }),
+    vscode.commands.registerCommand('tock.reset', async () => {
+      await ctx.workspaceState.update('workshop.state', { builds: {}, current: null, outside: [] });
+      await ctx.globalState.update('workshop.awakeDay', null);
+      updateStatus();
+      log('Tock reset');
+      sendInit();
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (aff('coreHoursEnd') || aff('lateAfter')) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
+  );
+
+  // Terminal results need VS Code's shell integration (on by default).
+  if (vscode.window.onDidStartTerminalShellExecution) {
+    context.subscriptions.push(vscode.window.onDidStartTerminalShellExecution((e) => {
+      const cmd = (e.execution && e.execution.commandLine && e.execution.commandLine.value) || '';
+      testStarted(cmd, 'Terminal', e.execution);
+    }));
+  }
+  if (vscode.window.onDidEndTerminalShellExecution) {
+    context.subscriptions.push(vscode.window.onDidEndTerminalShellExecution((e) => {
+      const cmd = (e.execution && e.execution.commandLine && e.execution.commandLine.value) || '';
+      testResult(cmd, e.exitCode, 'Terminal', e.execution);
+    }));
+  } else {
+    log('Terminal: this VS Code version cannot report command results, so terminal tests are not watched');
+  }
+
+  const iv = setInterval(tick, TICK_MS);
+  const wv = setInterval(refreshWeather, 30 * 60000);
+  wasAwake = isAwake();
+  const sv = setInterval(() => {
+    const a = isAwake();
+    if (wasAwake && !a) { log('A new day has started: he winds down until you wind him up again'); sendEvent('nightfall'); }
+    wasAwake = a;
+    updateStatus();
+  }, 60000);
+  context.subscriptions.push({ dispose: () => { clearInterval(iv); clearInterval(wv); clearInterval(sv); } });
+
+  refreshWeather();
+  askPlaceOnce();
+  initGit().catch((err) => log(`Git: failed to start (${err && err.message})`));
+}
+
+function deactivate() {}
+
+module.exports = { activate, deactivate };

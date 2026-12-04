@@ -1,0 +1,305 @@
+{
+  "name": "tock-the-tinkerer",
+  "displayName": "Tock the Tinkerer",
+  "description": "Tock: a wind-up tinkerer who works when you do. He builds a robot for each ticket as you code.",
+  "version": "0.4.8",
+  "publisher": "kimurphy",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KiMurphy/tock"
+  },
+  "bugs": {
+    "url": "https://github.com/KiMurphy/tock/issues"
+  },
+  "homepage": "https://github.com/KiMurphy/tock#readme",
+  "keywords": [
+    "pixel art",
+    "companion",
+    "jira",
+    "productivity",
+    "fun"
+  ],
+  "galleryBanner": {
+    "color": "#1f4a55",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "tock",
+          "title": "Tock",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "tock": [
+        {
+          "type": "webview",
+          "id": "tock.scene",
+          "name": "Tock"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "tock.menu",
+        "title": "Tock: Options"
+      },
+      {
+        "command": "tock.setPlace",
+        "title": "Tock: Set your location…"
+      },
+      {
+        "command": "tock.startTicket",
+        "title": "Tock: Start a ticket\u2026"
+      },
+      {
+        "command": "tock.ship",
+        "title": "Tock: Ticket done (send the robot off)"
+      },
+      {
+        "command": "tock.clockOff",
+        "title": "Tock: Clock off"
+      },
+      {
+        "command": "tock.break",
+        "title": "Tock: Take a tea break"
+      },
+      {
+        "command": "tock.demo",
+        "title": "Tock: Play a test event\u2026"
+      },
+      {
+        "command": "tock.showLog",
+        "title": "Tock: Show what he has noticed"
+      },
+      {
+        "command": "tock.reset",
+        "title": "Tock: Reset the workshop"
+      },
+      {
+        "command": "tock.removeShelved",
+        "title": "Tock: Remove a shelved ticket"
+      }
+    ],
+    "configuration": {
+      "title": "Tock",
+      "properties": {
+        "tock.latitude": {
+          "type": "number",
+          "default": 55.8642,
+          "description": "Latitude for the weather and sunset in the window. Defaults to Glasgow. Easiest set with the \"Tock: Set your location…\" command."
+        },
+        "tock.longitude": {
+          "type": "number",
+          "default": -4.2518,
+          "description": "Longitude for the weather and sunset in the window. Defaults to Glasgow. Easiest set with the \"Tock: Set your location…\" command."
+        },
+        "tock.breakMinutes": {
+          "type": "number",
+          "default": 50,
+          "description": "Minutes of focused work before the kettle suggests a break."
+        },
+        "tock.testCommandPattern": {
+          "type": "string",
+          "default": "test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test",
+          "description": "Regex matched against terminal commands and task names. Matching commands make him cheer or panic depending on the exit code."
+        },
+        "tock.mainBranches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "main",
+            "master",
+            "develop",
+            "trunk"
+          ],
+          "description": "Branches that never mean a specific ticket. (Any branch without a ticket ID leaves the bench alone unless you've paired it with a ticket.)"
+        },
+        "tock.hoursPerType": {
+          "type": "object",
+          "default": {
+            "story": 4,
+            "bug": 0.75,
+            "subtask": 1.5,
+            "spike": 2,
+            "chore": 1
+          },
+          "description": "Roughly how many hours of hands-on work each kind of job takes him when there are no commits yet. Commits move a robot on too (a quick fix and a commit nearly finishes a bug), so these are a floor rather than a deadline.",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "tock.hoursPerPoint": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "description": "If you pick story points (1, 2, 3, 5, 8 or 13) when starting a ticket, each point is this many hours of hands-on work, and about one and a half commits."
+        },
+        "tock.coreHoursEnd": {
+          "type": "string",
+          "default": "16:00",
+          "pattern": "^\\d{1,2}:\\d{2}$",
+          "description": "When core hours end (24-hour clock). After this he mentions it's nearly time to call it a day."
+        },
+        "tock.lateAfter": {
+          "type": "string",
+          "default": "17:30",
+          "pattern": "^\\d{1,2}:\\d{2}$",
+          "description": "After this time (24-hour clock), the kettle starts asking why you're still here."
+        },
+        "tock.ignoreTypeErrors": {
+          "type": "boolean",
+          "default": true,
+          "description": "Don't blow the robot up over type-checker errors (TypeScript type errors, Pylance/Pyright/mypy type rules). Syntax errors, other real errors and failing tests still count."
+        },
+        "tock.ticketPattern": {
+          "type": "string",
+          "default": "[A-Z][A-Z0-9]+-\\d+",
+          "markdownDescription": "How your ticket IDs look, as a regular expression. Used to spot a ticket in a branch name. The default matches Jira-style IDs like `ABC-123`. For GitHub issues in branches like `feature/123-new-meter`, try `\\d+`."
+        },
+        "tock.branchPrefixes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {
+            "feat": "story",
+            "feature": "story",
+            "story": "story",
+            "fix": "bug",
+            "bug": "bug",
+            "bugfix": "bug",
+            "hotfix": "bug",
+            "spike": "spike",
+            "research": "spike",
+            "poc": "spike",
+            "explore": "spike",
+            "chore": "chore",
+            "debt": "chore",
+            "refactor": "chore",
+            "cleanup": "chore",
+            "tidy": "chore",
+            "subtask": "subtask",
+            "sub-task": "subtask"
+          },
+          "markdownDescription": "Which kind of job a branch is, from how its name starts (`feat/ABC-1-x` \u2192 story). Map each prefix to a robot (`story`, `bug`, `subtask`, `spike`, `chore`) or to the name of one of your **Ticket Types**. Branches that match nothing get the first ticket type."
+        },
+        "tock.ticketTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "What your team calls it, as shown in the bar."
+              },
+              "robot": {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "bug",
+                  "subtask",
+                  "spike",
+                  "chore"
+                ],
+                "description": "Which robot it builds (and so how big a job it is, from Hours Per Type)."
+              }
+            },
+            "required": [
+              "name",
+              "robot"
+            ]
+          },
+          "default": [
+            {
+              "name": "Story",
+              "robot": "story"
+            },
+            {
+              "name": "Bug",
+              "robot": "bug"
+            },
+            {
+              "name": "Subtask",
+              "robot": "subtask"
+            },
+            {
+              "name": "Spike",
+              "robot": "spike"
+            },
+            {
+              "name": "Chore",
+              "robot": "chore"
+            }
+          ],
+          "markdownDescription": "Your team's kinds of job, in the order the bar lists them; the first is the default. Each builds one of five robots: `story` (walker), `bug` (beetle), `subtask` (tiny walker), `spike` (flyer) or `chore` (sweeper). For example, Azure DevOps: `User Story` \u2192 story, `Task` \u2192 subtask, `Bug` \u2192 bug."
+        },
+        "tock.points": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "default": [
+            1,
+            2,
+            3,
+            5,
+            8,
+            13
+          ],
+          "markdownDescription": "The sizes you estimate in, as offered in the bar. Numbers are story points. For t-shirt sizes give each a points value: `\"S=2\"`, `\"M=3\"`, `\"L=5\"`. Leave it empty if your team doesn't estimate, and the points box disappears."
+        },
+        "tock.dialogue": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "scottish",
+            "plain"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "Scottish if your location is in Scotland, plain otherwise",
+            "Always Scottish (\"It wisnae me!\", \"Taps aff weather!\")",
+            "Always plain (\"It wasn't me!\", \"T-shirt weather!\")"
+          ],
+          "description": "How he and the kettle talk."
+        },
+        "tock.textSize": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ],
+          "default": "medium",
+          "enumDescriptions": [
+            "Compact speech bubbles that cover less of the scene",
+            "A comfortable middle size",
+            "Bigger speech bubbles, easier to read at a glance"
+          ],
+          "description": "Size of the writing in the speech bubbles. It also grows and shrinks with the panel."
+        }
+      }
+    }
+  },
+  "icon": "media/tock-icon.png"
+}

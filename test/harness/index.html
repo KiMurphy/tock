@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshop preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a workbench test rig, practical and warm, like the panel of switches beside a model railway.
+IDEA: the scene runs exactly as in VS Code; below it, labelled switches stand in for the editor.
+PICTURE: the live workshop itself, full width at the top.
+COLOUR and TYPE: the scene's own wood brown ground, cream text, brass for actions; Pixelify Sans title, Inter body.
+LAYOUT: scene, a fake VS Code status bar, then grouped controls in a wrapping grid, then the log.
+*/
+:root{color-scheme:dark;--bg:#241913;--panel:#33241b;--line:#4c3426;--ink:#f3ead2;--mute:#c9b899;--brass:#c9a14a;--brass2:#ecd08a;--red:#e07a6a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:18px max(3vw,12px) 40px}
+h1{font:500 26px/1.1 'Pixelify Sans',Inter,sans-serif;margin:0 0 4px;letter-spacing:.2px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+.stage{position:relative;width:100%;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;background:#241913;border-radius:10px 10px 0 0;overflow:hidden}
+#wrap{position:relative}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:pointer}
+.bub{position:absolute;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;line-height:1.4;background:#f3ead2;color:#2b2233;border:2px solid #2b2233;padding:4px 7px;max-width:58%;pointer-events:none;opacity:0;transition:opacity .25s;transform:translate(-50%,-100%)}
+#kb{transform:translate(0,-100%)}
+#bb::before,#bb::after,#kb::before,#kb::after{content:'';position:absolute;top:100%;width:0;height:0;border-style:solid;border-color:transparent}#bb::before{left:calc(var(--tx,50%) - 11px);border-width:9px 0 0 11px;border-top-color:#2b2233}#bb::after{left:calc(var(--tx,50%) - 8px);border-width:5px 0 0 6px;border-top-color:#f3ead2}#kb::before{left:var(--tx,14px);border-width:9px 11px 0 0;border-top-color:#2b2233}#kb::after{left:calc(var(--tx,14px) + 2px);border-width:5px 6px 0 0;border-top-color:#f3ead2}
+.sbar{display:flex;gap:16px;align-items:center;background:#1b120d;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:5px 12px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--mute)}
+.sbar button{all:unset;cursor:pointer;color:var(--ink)}
+.sbar button:hover{text-decoration:underline}
+#bar{display:flex;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;align-items:center;gap:8px;padding:6px 8px;background:var(--vscode-panel-background,#1e1e1e);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;font-family:var(--vscode-font-family,system-ui,sans-serif);font-size:13px;color:var(--vscode-foreground,#ccc)}
+#bar [hidden]{display:none!important}
+.b-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.b-end{margin-left:auto}
+@keyframes b-nudge{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px #3794ff}}
+#bar #b-done.nudge{animation:b-nudge 1.4s ease-in-out infinite}
+.b-hint{opacity:.8}
+.b-label strong{font-family:ui-monospace,Menlo,Consolas,monospace}
+#bar input,#bar select{font:inherit;font-size:16px;color:#ccc;background:#3c3c3c;border:1px solid transparent;border-radius:2px;padding:3px 6px;min-height:28px}
+#bar input{width:9em;min-width:5em}
+#bar #b-pts{min-width:4.2em}
+#bar #b-pick{max-width:22em;font-size:14px}
+.b-label{opacity:.8}
+#bar input:focus,#bar select:focus,.b-btn:focus-visible{outline:1px solid #007fd4;outline-offset:-1px}
+.b-btn{font:inherit;color:#fff;background:#0e639c;border:none;border-radius:2px;padding:4px 10px;min-height:28px;cursor:pointer}
+.b-btn:hover{background:#1177bb}
+.b-sec{background:#3a3d41}
+.b-sec:hover{background:#45494e}
+.b-err{color:#f48771}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:600 14px/1.3 Inter,sans-serif;margin:0 0 2px}
+.card p{margin:0 0 10px;color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:600 14px Inter,sans-serif;color:#2b2233;background:var(--brass);border:2px solid #2b2233;border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn:hover{background:var(--brass2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--brass)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:8px 10px;font-size:13px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--brass);color:#2b2233;font-weight:600}
+input[type=text],select{font:16px Inter,sans-serif;background:#1b120d;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}
+input[type=text]{flex:1 1 150px}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:4px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:10px}
+.robots{margin-top:16px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:10px;margin-top:8px}
+.rob{background:#2a1d15;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.rob canvas{width:100px;height:105px;image-rendering:pixelated;cursor:default;display:block;margin:0 auto 6px}
+.rob b{display:block;font-size:14px}
+.rob span{display:block;font-size:12px;color:var(--mute)}
+.strip{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:flex-end}
+.strip div{text-align:center;font-size:12px;color:var(--mute)}
+.strip canvas{width:66px;height:60px;image-rendering:pixelated;display:block;margin:0 auto 4px;background:#2a1d15;border:1px solid var(--line);border-radius:6px}
+.log{margin-top:16px;background:#1b120d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);max-height:180px;overflow:auto}
+.log b{color:var(--ink);font-weight:400}
+.note{color:var(--mute);font-size:12px;margin-top:10px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>The Workshop: preview</h1>
+<p class="sub">The same scene and ticket bar that go into the extension. The cards further down stand in for what VS Code would tell him. Start by clicking the key on his back.</p>
+
+<div class="stage" id="stage">
+  <div id="wrap"><canvas id="w" width="160" height="100"></canvas><div id="bb" class="bub"></div><div id="kb" class="bub"></div></div>
+</div>
+<div id="bar"></div>
+
+<div class="grid">
+  <section class="card">
+    <h2>Tickets</h2>
+    <p>Use the bar under the scene, as you would in VS Code. These test the extra cases.</p>
+    <div class="row"><button class="btn ghost" id="branch">Check out a branch with an ID in it</button></div>
+  </section>
+
+  <section class="card">
+    <h2>What you're doing</h2>
+    <p>VS Code works this out from your edits.</p>
+    <div class="seg" role="group" aria-label="Activity">
+      <button data-a="0" aria-pressed="true">Thinking</button><button data-a="1" aria-pressed="false">Pottering</button><button data-a="2" aria-pressed="false">Working</button><button data-a="3" aria-pressed="false">In the zone</button>
+    </div>
+    <div class="row" style="margin-top:10px"><span style="display:flex;flex-wrap:wrap;gap:6px;max-width:100%"><select id="dd-what" style="font:inherit;padding:4px 6px;max-width:100%"><option value="cogitate">Putting the cog in cogitating</option><option value="tocktock">TockTock at the window</option><option value="dancer">Wanted to be a dancer</option><option value="rule">Rule the world</option><option value="button">Presses his button</option><option value="selfie">Selfie</option><option value="phone">Doomscrolling</option><option value="nod">Nodding off</option><option value="affirm">Affirmations</option><option value="mutter">Thinking noises</option><option value="kettle">Kettle chat</option><option value="backToWork">Back to work after a long think</option></select> <button class="btn ghost" id="dd-go">Play thinking moment</button></span><button class="btn ghost" data-e="agent">Copilot agent edits 13 files</button><button class="btn ghost" data-e="forge">Furnace trip</button><button class="btn ghost" data-e="commit">Commit</button><button class="btn ghost" data-e="push">Push</button><button class="btn ghost" data-e="testStart">Run tests</button><button class="btn ghost" data-e="pass">Tests pass</button><button class="btn ghost" data-e="fail">Tests fail</button><button class="btn ghost" data-e="notMine">Someone else's test fails</button><button class="btn ghost" data-e="broke">Something breaks</button><button class="btn ghost" data-e="fixed">Fix it</button></div>
+    <label class="chk"><input type="checkbox" id="noticed"> Treat these as noticed, not chosen (they won't wake him)</label>
+  </section>
+
+  <section class="card">
+    <h2>The day</h2>
+    <p>Breaks, dusk, clocking off and the next morning.</p>
+    <div class="row"><button class="btn ghost" id="kettle">Kettle offers a cuppa</button><button class="btn ghost" id="coffee">Tea break</button></div>
+    <label class="chk" for="tod" style="margin-top:10px">Time of day (a December day in Glasgow): <b id="todl" style="color:var(--ink);font-weight:600">12:00</b></label>
+    <input type="range" id="tod" min="7" max="19" step="0.25" value="12" style="width:100%;accent-color:#c9a14a" aria-label="Time of day">
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="voice">Voice: Scottish</button><button class="btn ghost" id="tsize">Text: medium</button><button class="btn ghost" id="goldnext">Next comeback: gold-plating</button><button class="btn ghost" id="weather">Weather: rain, 9°C</button><button class="btn ghost" id="mallow">Marshmallow time</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="off">Clock off</button><button class="btn ghost" id="morning">Next morning</button></div>
+  </section>
+</div>
+
+<section class="card robots">
+  <h2>Meet the robots</h2>
+  <p>One for each kind of job. Times are the defaults for hands-on work; commits move them on faster.</p>
+  <div class="rgrid" id="rgrid"></div>
+  <div class="strip" id="strip"></div>
+</section>
+
+<div class="log" id="log" aria-live="polite"></div>
+<p class="note">Robot progress runs about twenty times faster here than in VS Code, and his build-up when working hard about eight times faster, so you can see it.</p>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const logEl = $('log');
+  const lines = [];
+  function log(text) {
+    const tm = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    lines.unshift({ tm, text });
+    logEl.replaceChildren(...lines.slice(0, 40).map((l) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = l.text; d.append('[' + l.tm + '] ', b); return d; }));
+  }
+
+  // A stand-in for extension.js: the same state and messages, driven by buttons.
+  const TYPE = ['beetle-bot (bug)', 'walker (story)', 'wheelie (task)', 'flyer (spike)', 'sweeper (chore)', 'tiny walker (subtask)'];
+  const st = { builds: {}, current: null, done: [], outside: [2, 1], awake: false, level: 0, seen: false, agent: false };
+  const send = (m) => window.postMessage(m, '*');
+  const crate = () => Object.entries(st.builds).filter(([k]) => k !== st.current).map(([, b]) => b.type);
+  const wake = () => !$('noticed').checked;
+  const ev = (name, extra) => send(Object.assign({}, extra || {}, { type: 'event', name }));
+  const now = () => Date.now();
+  const at = (h) => { const d = new Date(); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
+  let sun = { rise: at(8 + 35 / 60), set: at(15.75) }; // a December day in Glasgow
+  const kinds = ['rain', 'cloudy', 'clear', 'snow', 'fog', 'clear', 'cloudy', 'rain'];
+  const temps = [9, 12, 15, -1, 6, 23, 3, 11];
+  const storms = [false, false, false, false, false, false, false, true]; // so the kettle's morning lines can be tried: mild rain, mild, sunny, snow, fog, taps aff, chilly
+  const wx = (i) => ({ kind: kinds[i], temp: temps[i], storm: storms[i] });
+  let wi = 0;
+
+  function status() {
+    const b = st.current && st.builds[st.current];
+    const TL = ['Bug', 'Story', 'Task', 'Spike', 'Chore', 'Subtask'];
+    const tickets = Object.entries(st.builds).map(([id, t]) => ({ id, label: id, type: TL[t.type], robot: t.type, points: t.points || null }));
+    const done = st.done.slice().reverse().map((t) => ({ id: t.id, label: t.id, type: TL[t.type], robot: t.type }));
+    send({ type: 'ticketState', label: b ? st.current : null, current: st.current, tickets, done, awake: st.awake });
+  }
+
+  window.acquireVsCodeApi = () => ({
+    postMessage(m) {
+      if (m.type === 'ready') setTimeout(() => { setTime(+$('tod').value); send({ type: 'rampSpeed', mul: 8 }); }, 50);
+      if (m.type === 'ready') send({ type: 'init', awake: st.awake, seen: st.seen, build: null, crate: [], outside: st.outside, weather: wx(wi), sun });
+      if (m.type === 'wound') { st.awake = true; st.seen = true; log('Wound up for the day'); }
+      if (m.type === 'slept') { st.awake = false; log('He has wound down and gone to sleep'); }
+      if (m.type === 'breakTaken') log('Tea break taken');
+      if (m.type === 'teaBreak') { log('Tea break taken'); ev('breakTaken', { wake: true }); }
+      if (m.type === 'startTicket') startTicket(m.id, m.robot);
+      if (m.type === 'switchTo' && st.builds[m.id]) startTicket(m.id, st.builds[m.id].type);
+      else if (m.type === 'switchTo' && st.done.some((d) => d.id === m.id)) reopen(m.id);
+      if (m.type === 'editTicket' && st.builds[m.id]) {
+        const b = st.builds[m.id], changed = b.type !== m.robot;
+        b.type = m.robot; b.points = m.points;
+        log('Edited ' + m.id + ': now a ' + TYPE[m.robot] + (m.points ? ' (' + m.points + ' points)' : ''));
+        if (changed) ev(m.id === st.current ? 'retype' : 'crate', { robot: m.robot, crate: crate() });
+      }
+      if (m.type === 'ticketDone') done();
+      if (m.type === 'clockOffClicked') $('off').click();
+      status();
+    },
+  });
+
+  function startTicket(id, type) {
+    if (st.builds[id]) {
+      st.current = id;
+      log('Back to ' + id + ': ' + TYPE[st.builds[id].type] + ' comes out of the crate');
+      ev('restore', { robot: st.builds[id].type, prog: st.builds[id].prog, label: id, crate: crate(), wake: true });
+    } else {
+      st.builds[id] = { type, prog: 0 };
+      st.current = id;
+      log('New ticket ' + id + ': starting a ' + TYPE[type]);
+      ev('startWork', { robot: type, prog: 0, label: id, crate: crate(), wake: true });
+    }
+    status();
+  }
+  function reopen(id) {
+    const d = st.done.find((x) => x.id === id);
+    st.done = st.done.filter((x) => x.id !== id);
+    st.builds[id] = { type: d.type, prog: Math.max(d.prog, 0.8) };
+    d.prog = st.builds[id].prog;
+    const i = st.outside.lastIndexOf(d.type); if (i >= 0) st.outside.splice(i, 1);
+    st.current = id;
+    log(id + ' reopened: the ' + TYPE[d.type] + ' comes back in through the door');
+    ev('recall', { robot: d.type, prog: d.prog, label: id, crate: crate(), wake: true });
+    status();
+  }
+  function done() {
+    const id = st.current;
+    if (!id) { log('Nothing on the bench to send off'); return; }
+    const b = st.builds[id];
+    delete st.builds[id]; st.current = null;
+    st.outside = st.outside.concat(b.type).slice(-5);
+    st.done = st.done.filter((d) => d.id !== id).concat({ id, type: b.type, prog: b.prog }).slice(-5);
+    log(id + ' done: the ' + TYPE[b.type] + ' walks out the door');
+    ev('ship', { robot: b.type, fromBench: true, crate: crate(), wake: true });
+    status();
+  }
+
+  let br = 0;
+  $('branch').onclick = () => { br++; const id = ['PAY-' + (880 + br), 'feature/AB-' + (12 + br)][br % 2]; const key = id.match(/[A-Z][A-Z0-9]+-\d+/)[0]; log('Git: on branch ' + id + ', ticket ' + key); startTicket(key, br % 4); };
+
+  document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('[data-a]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    st.level = +b.dataset.a;
+    log('Activity: ' + b.textContent.toLowerCase());
+    send({ type: 'activity', level: st.level, away: false, heat: 0.3 });
+  });
+  document.getElementById('dd-go').onclick = () => {
+    if (!st.current) { log('Start a ticket first: he only daydreams while thinking about one.'); return; }
+    document.querySelectorAll('[data-a]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.a === '0' ? 'true' : 'false'));
+    st.level = 0; wake(); send({ type: 'activity', level: 0, away: false, heat: 0.3 });
+    const sel = document.getElementById('dd-what');
+    if (sel.value === 'backToWork') { st.level = 2; send({ type: 'activity', level: 2, away: false, heat: 0.3 }); send({ type: 'backToWork' }); document.querySelectorAll('[data-a]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.a === '2' ? 'true' : 'false')); }
+    else send({ type: 'daydream', what: sel.value });
+    log('Thinking moment: ' + sel.options[sel.selectedIndex].text);
+  };
+  document.querySelectorAll('[data-e]').forEach((b) => b.onclick = () => {
+    const n = b.dataset.e, w = wake();
+    const cur = st.current && st.builds[st.current];
+    if (n === 'fail') { const was = !!st.failing; st.failing = true; log(b.textContent); ev('fail', { wake: w, wasFailing: was }); ev('broke', { wake: w, tests: true, again: was }); return; }
+    if (n === 'push') {
+      log('Git: pushed' + (cur ? ': he asks if the ticket is done' : ''));
+      ev('pushed', { ticket: !!cur, main: false, wake: w });
+      if (cur) send({ type: 'nudgeDone' });
+      return;
+    }
+    if (n === 'agent') {
+      log('Agent: 13 files changed on disk that you weren\'t typing in');
+      if (cur) { // each file moves it on by its share of the files a job like this usually touches
+        const expected = cur.points ? Math.max(1.5, cur.points * 1.5) : ({ 0: 2, 1: 8, 3: 3, 4: 2, 5: 3 })[cur.type] || 4;
+        for (let i = 0; i < 13; i++) cur.prog = Math.min(0.98, cur.prog + (1 - cur.prog) * Math.min(0.6, 0.8 / expected));
+        send({ type: 'progress', prog: cur.prog });
+      }
+      ev('agent', { on: true, wake: w });
+      const was = st.level; st.level = 3; send({ type: 'activity', level: 3, away: false, heat: 0.3 });
+      clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 40000);
+      return;
+    }
+    if (n === 'pass') { const was = !!st.failing; st.failing = false; log(b.textContent); ev('pass', { wake: w, wasFailing: was }); return; }
+    if (n === 'commit' && cur) { const exp = { 0: 1.5, 1: 6, 2: 3, 3: 2, 4: 1.5, 5: 2 }[cur.type] || 3; cur.prog = Math.min(0.98, cur.prog + (1 - cur.prog) * Math.min(0.9, 0.8 / exp)); log('Commit: the robot is now about ' + Math.round(Math.min(1, cur.prog / 0.8) * 100) + '% built'); }
+    log(b.textContent + (w ? '' : ' (noticed, so he stays asleep if sleeping)'));
+    ev(n, { wake: w });
+    if (cur) send({ type: 'progress', prog: cur.prog });
+  });
+  $('kettle').onclick = () => { log('Long stretch without a break: the kettle offers a cuppa'); ev('kettleAsk', { wake: true }); };
+  $('coffee').onclick = () => ev('breakTaken', { wake: true });
+  // scrub through the day: winds his clock to that time (sunrise ~8:35, sunset ~15:45)
+  function setTime(h) {
+    send({ type: 'clock', offset: at(h) - now() });
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    $('todl').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  }
+  $('tod').addEventListener('input', () => setTime(+$('tod').value));
+  $('mallow').onclick = () => { log('Marshmallow time'); ev('marshmallow', { wake: true }); };
+  let scots = true;
+  $('goldnext').onclick = () => { send({ type: 'goldNext' }); log('The next ticket you bring back from Done gets gold-plated'); };
+  let tsize = 'medium';
+  $('tsize').onclick = () => { tsize = { small: 'medium', medium: 'large', large: 'small' }[tsize]; $('tsize').textContent = 'Text: ' + tsize; send({ type: 'textSize', size: tsize }); log('Text size: ' + tsize); };
+  $('voice').onclick = () => { scots = !scots; $('voice').textContent = 'Voice: ' + (scots ? 'Scottish' : 'plain'); send({ type: 'voice', scots }); log('Voice: ' + (scots ? 'Scottish' : 'plain (outside Scotland)')); };
+  $('weather').onclick = () => { wi = (wi + 1) % kinds.length; $('weather').textContent = 'Weather: ' + (storms[wi] ? 'storm' : kinds[wi]) + ', ' + temps[wi] + '°C'; send({ type: 'weather', weather: wx(wi) }); };
+  $('off').onclick = () => { if (!st.awake) { log("He's already asleep"); return; } log('Clocking off'); ev('clockOff'); };
+  $('morning').onclick = () => {
+    $('tod').value = 8; setTime(8);
+    if (st.awake) { log('A new day: he winds down until you wind him up again'); ev('nightfall'); }
+    else log('A new morning. Click his key to wind him up');
+    if (!st.awake) send({ type: 'init', awake: false, seen: st.seen, build: st.current ? { type: st.builds[st.current].type, prog: st.builds[st.current].prog, label: st.current } : null, crate: crate(), outside: st.outside, weather: wx(wi), sun });
+  };
+
+  // progress, sped up so you can watch it build
+  setInterval(() => {
+    const b = st.current && st.builds[st.current];
+    if (!b || !st.awake) return;
+    b.prog = Math.min(0.98, b.prog + [0, 0.006, 0.012, 0.02][st.level] * (1 - b.prog) * 4);
+    send({ type: 'progress', prog: b.prog });
+    if (Math.random() < 0.2) status();
+  }, 1000);
+
+  status();
+  log('Preview ready. Click the key on his back to wind him up');
+}
+</script>
+<script src="../../media/scene.js"></script>
+<script src="../../media/bar.js"></script>
+<script>
+{
+  const ROBOTS = [
+    { t: 1, job: 'Story', name: 'Walker', time: 'about 4 h' },
+    { t: 0, job: 'Bug', name: 'Beetle-bot', time: 'about ¾ h' },
+    { t: 5, job: 'Subtask', name: 'Tiny walker', time: 'about 1½ h' },
+    { t: 3, job: 'Spike', name: 'Flyer', time: 'about 2 h' },
+    { t: 4, job: 'Chore', name: 'Sweeper', time: 'about 1 h' },
+  ];
+  const grid = document.getElementById('rgrid'), strip = document.getElementById('strip');
+  const cans = ROBOTS.map((r) => {
+    const d = document.createElement('div'); d.className = 'rob';
+    const cv = document.createElement('canvas'); cv.width = 20; cv.height = 21;
+    const b = document.createElement('b'); b.textContent = r.job;
+    const s1 = document.createElement('span'); s1.textContent = r.name;
+    const s2 = document.createElement('span'); s2.textContent = r.time;
+    d.append(cv, b, s1, s2); grid.append(d);
+    return { cv, t: r.t };
+  });
+  const stages = ['Parts', 'Base', 'Body', 'Finished'].map((label, i) => {
+    const d = document.createElement('div');
+    const cv = document.createElement('canvas'); cv.width = 22; cv.height = 22;
+    d.append(cv, document.createTextNode((i + 1) + '. ' + label)); strip.append(d);
+    return cv;
+  });
+  const lead = document.createElement('div'); lead.textContent = 'How a walker comes together:'; lead.style.alignSelf = 'center'; strip.prepend(lead);
+  let f = 0;
+  setInterval(() => {
+    if (!window.__workshopRobot) return;
+    f++;
+    cans.forEach((c) => window.__workshopRobot(c.cv, c.t, 4, f));
+    stages.forEach((cv, i) => window.__workshopRobot(cv, 1, i + 1, f));
+  }, 120);
+}
+</script>
+</body>
+</html>
