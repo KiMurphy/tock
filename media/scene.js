@@ -394,7 +394,7 @@
   // Resolved: he squashes them into one, stitched down the middle. Merge abandoned: the incoming one huffs off out the door.
   let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0, orbAt = -1;
   const ORB = 46; // frames: rise and gather (0-28), flare (28-34), split apart (34-46)
-  const RIVAL_X = 98;
+  const RIVAL_X = 100; // room for the widest robot (15px) beside yours
   function bumpAt() { // a jump, a lean in, the clash, and bouncing apart: the bench robot's offset (the rival mirrors it)
     const k = 24 - bumpT;
     if (k < 8) return [Math.round(k / 2), -Math.round(Math.sin((k / 8) * Math.PI) * 4)];
@@ -419,11 +419,11 @@
     let dx = 0, dy = 0;
     if (rival.emergeAt !== undefined) { const k = Math.min(1, (t - rival.emergeAt) / 12); dx -= Math.round((1 - k) * (RIVAL_X - 84)); dy -= Math.round(orbLift()); }
     if (rival.binAt !== undefined) { // swept along the bench and off the end into the bin
-      const k = Math.min(1, (t - rival.binAt) / 12); dx += Math.round(k * 18); dy += Math.round(k * k * 14);
+      const k = Math.min(1, (t - rival.binAt) / 12); dx += Math.round(k * 16); dy += Math.round(k * k * 14);
       if (k >= 1) { rival = null; return; }
     }
     if (bumpT > 0) { const [bx, by2] = bumpAt(); dx = -bx; dy = by2; }
-    if (rival.squashAt) dx -= Math.round(Math.min(1, (t - rival.squashAt) / 14) * 13);
+    if (rival.squashAt) dx -= Math.round(Math.min(1, (t - rival.squashAt) / 14) * (RIVAL_X - 84));
     const cx = RIVAL_X + 5 + dx;
     x.save(); x.translate(cx, 0); x.scale(-1, 1); x.translate(-cx, 0); // facing yours
     repaint(incomingPx, () => minibot(rival.t, RIVAL_X + dx, 66 + dy, rival.stage, false, t));
@@ -1799,6 +1799,8 @@
   function applyTicket(m) {
     pendingTake = null;
     build = { type: m.robot, prog: m.prog || 0, label: m.label || null };
+    stitchedUntil = 0; // stitches belong to the robot that was merged, not the next one
+    if (rival) { rival.t = build.type; rival.stage = stageOf(); } // mid-conflict on another ticket: the incoming one matches it
     benchHeat = 0; puff = 8;
   }
   // A new or resumed ticket: wipe any old one off the board, write the new one
