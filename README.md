@@ -104,10 +104,6 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 To work on it: open this folder in VS Code and press F5. A second VS Code window opens with the extension running, and edits take effect when you reload that window.
 
-## Coming from The Workshop
-
-Tock used to be called The Workshop. Settings now live under `tock.` (for example `tock.latitude`); anything you set under the old `workshop.` names still works until you set the new one. Because the extension has a new ID, uninstall The Workshop after installing Tock, and the bench starts fresh once.
-
 ## Tests (not shipped)
 
 `node test/run.js` runs the whole suite: a syntax check, the extension's logic against a fake VS Code, and a chaos test that throws random events at the scene in a headless browser (needs Python and Playwright). `node test/run.js --quick` skips the browser part.
