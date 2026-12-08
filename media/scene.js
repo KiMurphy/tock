@@ -41,8 +41,21 @@
   }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   // for lines: never the same one twice running from the same set
-  const lastLine = new Map();
-  const pickNew = (a) => { const k = a.join('|'), was = lastLine.get(k); let v = pick(a); if (a.length > 1 && v === was) v = a[(a.indexOf(v) + 1) % a.length]; lastLine.set(k, v); return v; };
+  // what he said or did lately, per list, so nothing comes round again too soon. Each list remembers its last
+  // half (at least one), so a two-line list alternates and a ten-item list never repeats within five goes.
+  // A shared key lets two lists keep one memory (the thinking openers and the daft ones). Kept in the webview's
+  // saved state, so reloading the window doesn't wipe it.
+  const saved = (vscode.getState && vscode.getState()) || {};
+  const recent = new Map(Object.entries(saved.recent || {}));
+  const pickNew = (a, key) => {
+    const k = key || a.join('|'), was = recent.get(k) || [];
+    const keep = Math.max(1, Math.floor(a.length / 2));
+    const fresh = a.filter((x) => !was.slice(0, keep).includes(x));
+    const v = pick(fresh.length ? fresh : a);
+    recent.set(k, [v, ...was.filter((x) => x !== v)].slice(0, 8));
+    if (vscode.setState) try { vscode.setState({ ...((vscode.getState && vscode.getState()) || {}), recent: Object.fromEntries(recent) }); } catch (e) { /* not fatal */ }
+    return v;
+  };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   // Robot types follow the kind of work: bug, story, task, spike.
@@ -1405,7 +1418,7 @@
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
-        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate']) : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock']);
+        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock'], 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { say('bot', '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', "That's a bit dark.", 26), 3000); } }]);

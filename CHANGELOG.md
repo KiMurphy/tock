@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6
+
+- He doesn't repeat himself so soon. Each set of lines and thinking-time antics remembers what came up lately, so nothing comes round again until about half the others have had a turn. This survives reloading the window.
+
 ## 0.5.5
 
 - An AI agent counts as finished 40 seconds after its last change (was 3 minutes); he stops, puffing steam, and gets his breath back. If it starts again soon after, he just carries on.
