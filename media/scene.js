@@ -767,13 +767,13 @@
   }
   // The clock on the wall, by the door: the real time. Click it to clock off. From wind-down time it glows,
   // gently, so you find out it's there when you'd want it; a bit more after finishing time.
-  const CLOCK = { x: 152, y: 24, r: 5 };
+  const CLOCK = { x: 152, y: 16, r: 5 }; // halfway between the window's middle and its top
   function clockGlow() {
     if (!awake) return 0;
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     if (mins < coreEnd) return 0;
-    const pulse = 0.5 + 0.5 * Math.sin(t * 0.12);
-    return mins >= lateAfter ? 0.3 + 0.3 * pulse : 0.12 + 0.18 * pulse;
+    const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 0.12), 1.5); // all the way down to nothing between swells
+    return (mins >= lateAfter ? 0.6 : 0.32) * pulse;
   }
   function wallClock() {
     const { x: cx, y: cy, r } = CLOCK, gl = clockGlow();

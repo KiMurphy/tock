@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- The clock hangs a bit higher, and its glow fades right out between swells.
+
 ## 1.1.0
 
 - A clock on the wall, showing the real time. Click it to clock off. From your wind-down time it glows, gently at first and more after your finishing time.
