@@ -263,7 +263,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
       }
       ev('agent', { on: true, wake: w });
       const was = st.level; st.level = 3; send({ type: 'activity', level: 3, away: false, heat: 0.3 });
-      clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 40000);
+      clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false, quiet: true }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 20000); // (40s in real use; shorter here so you can see him get his breath back)
       return;
     }
     if (n === 'pass') { const was = !!st.failing; st.failing = false; log(b.textContent); ev('pass', { wake: w, wasFailing: was }); return; }

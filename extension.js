@@ -596,14 +596,14 @@ function checkAgent(now) {
   const recentTyping = edits.some((t) => now - t < 60000);
   const looksLikeAgent = agentFiles.size >= 2 || (agentFiles.size === 1 && !recentTyping);
   if (fresh.length && looksLikeAgent) {
-    agentUntil = now + 3 * 60000;
+    agentUntil = now + 40000; // done 40 seconds after its last change: agents usually finish and wait for you
     agentBurst += fresh.length;
     let p = null;
     for (const u of fresh) { const q = touchFile(u); if (q !== null) p = q; }
     log(`Agent: ${fresh.length} more file${fresh.length === 1 ? '' : 's'} changed on disk that you weren't typing in (${agentFiles.size} in the last minute)${p !== null ? `: the robot is now about ${builtPct(p)}% built` : ''}`);
     if (!agentOn) { agentOn = true; sendEvent('agent', { on: true }); }
   }
-  if (agentOn && now > agentUntil) { agentOn = false; agentBurst = 0; log('Agent: gone quiet'); sendEvent('agent', { on: false }); }
+  if (agentOn && now > agentUntil) { agentOn = false; agentBurst = 0; log('Agent: gone quiet'); sendEvent('agent', { on: false, quiet: true }); }
 }
 
 // ---------- git ----------

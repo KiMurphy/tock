@@ -73,7 +73,7 @@
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
-  let forceThink = null, goldNext = false, shineUntil = 0, sigUntil = 0, sigDir = 1; // preview page only: play a chosen thinking moment
+  let forceThink = null, goldNext = false, shineUntil = 0, sigUntil = 0, sigDir = 1, agentOffAt = -1e9; // preview page only: play a chosen thinking moment
   let thinkSince = 0, nextGetGoing = 0; // when this thinking spell began; when he may next remark on getting going
   let fizzT = 0, toolSpot = 'right', toolShown = false, firstThink = true, nextDaydream = 200, testing = false, testSince = 0, nextNerves = 0, calmUntil = 0, robotHop = 0, nextAgentLine = 0, nextDream = Math.floor(rnd(50, 300)), discoT = 0, goldUntil = 0, fixing = false, binBits = 0, gone = false, sweepK = 0, tapedUntil = 0, lastFix = -1, nextMutter = 0, boom = 0, nextForge = 900, nextChat = 600, broken = false, nextLook = 300, nextSwap = 0, nextBin = 0, nextIdle = 0, hintT = 200, heldPart = 0;
   let boardHeld = null, hasPart = false, partCol = BR, boardText = '', boardN = 0, writing = false, pendingEvents = [], handY = 40;
@@ -708,7 +708,7 @@
     if (['walk', 'scarry', 'sreach', 'sfire', 'slift', 'spour', 'srummage', 'swrite', 'stoast', 'seat', 'sfork'].includes(pose)) return 0.25;
     if (pose === 'work') return [0.1, 0.12, 0.25, 0.6][act];
     if (pose === 'potter') return 0.08;
-    if (pose === 'dance') return 0.5;
+    if (pose === 'dance' || pose === 'robodance') return 0.5;
     if (pose === 'think') return 0.06;
     return 0.04;
   }
@@ -813,9 +813,10 @@
     let jump = 0;
     if (pose === 'alarm') { jx = f % 2 ? 1 : -1; const k = seq && seq.steps[seq.i].pose === 'alarm' ? seq.f : 99; if (k < 4) jump = -[3, 4, 3, 1][k]; } // a wee jump back
     if (pose === 'dance') oy = f % 4 < 2 ? -2 : 0;
+    if (pose === 'robodance') { const kf = Math.floor(f / 6) % 4; jx = [-1, 1, 0, -1][kf]; oy = kf === 2 ? 1 : 0; } // stiff wee steps side to side
     if (pose === 'cheer' || pose === 'content') oy = f % 6 < 3 ? -1 : 0;
     if (pose === 'nod') { const k = seq ? seq.f : 0; oy = k < 12 ? 0 : k < 24 ? 1 : 2; }
-    x.translate(jx, jump); legsFront(pose === 'dance'); x.translate(0, oy);
+    x.translate(jx, jump); legsFront(pose === 'dance' || pose === 'robodance'); x.translate(0, oy);
     let L = [[64, 44], [58, 56], [66, 62]], Rr = [[96, 44], [102, 56], [94, 62]];
     const per = ramp() >= 2 && act === 2 ? 4 : [6, 12, 6, 3][act];
     if (pose === 'work') {
@@ -865,6 +866,15 @@
     if (pose === 'wave') Rr = [[96, 44], [106, 34], [f % 6 < 3 ? 102 : 108, 22]];
     if (pose === 'dance') { const a = f % 8 < 4; L = [[64, 44], [56, 34], [a ? 54 : 60, 22]]; Rr = [[96, 44], [104, 34], [a ? 100 : 106, 22]]; }
     if (pose === 'alarm') { L = [[64, 44], [54, 34], [56, 22]]; Rr = [[96, 44], [106, 34], [104, 22]]; }
+    if (pose === 'robodance') { // the robot: stiff right angles, snapping from one to the next
+      const kf = Math.floor(f / 6) % 4;
+      [[L, Rr]] = [[
+        [[[64, 44], [54, 44], [54, 34]], [[96, 44], [106, 44], [106, 54]]],
+        [[[64, 44], [54, 44], [54, 54]], [[96, 44], [106, 44], [106, 34]]],
+        [[[64, 44], [60, 52], [70, 52]], [[96, 44], [100, 52], [90, 52]]],
+        [[[64, 44], [54, 44], [44, 44]], [[96, 44], [106, 44], [106, 34]]],
+      ][kf]];
+    }
     if (pose === 'cheer') Rr = [[96, 44], [104, 32], [102, 20]];
     if (pose === 'stamp') { const k = react ? react.f : seq ? seq.f : 0; Rr = [[96, 44], [102, 52], [90, k < 4 ? 50 : 60]]; }
     if (pose === 'tongsFront') Rr = [[96, 44], [102, 50], [98, 54]];
@@ -1415,7 +1425,10 @@
           { n: 30, pose: 'window', start: () => say('bot', "I'm creating a video sharing platform called TockTock.", 30) },
           { n: 26, pose: 'guns', start: () => say('bot', 'The kids will love it.', 24) },
         ]);
-        else if (what === 'dancer') run([{ n: 20, pose: 'window', start: () => say('bot', 'I always wanted to be a dancer.', 28) }, { n: 26, pose: 'dance' }]);
+        else if (what === 'dancer') run(Math.random() < 0.5
+          ? [{ n: 20, pose: 'window', start: () => say('bot', 'I always wanted to be a dancer.', 28) }, { n: 26, pose: 'dance' }]
+          : [{ n: 20, pose: 'window', start: () => say('bot', 'I always wanted to be a dancer.', 28) }, // and he does the robot
+             { n: 48, pose: 'robodance', start: () => setTimeout(() => say('kettle', 'A robot doing the robot? Such a cliché.', 30), 1600) }]);
         else if (what === 'rule') run([
           { n: 24, pose: 'window', start: () => say('bot', "Can't wait to rule the world.", 24) },
           { n: 8, pose: 'freeze' },
@@ -1585,8 +1598,15 @@
     crate(m) { crate = m.crate || crate; },
     retype(m) { if (build) { build.type = m.robot; puff = 12; } crate = m.crate || crate; },
     agent(m) { // an AI agent changing files: straight to the hard-working end, with a remark now and then
-      const starting = !!m.on && !agentOn;
+      const starting = !!m.on && !agentOn && t - agentOffAt > 1800; // back within 3 minutes of stopping: same job, no fresh beat
+      const stopping = !m.on && agentOn;
       agentOn = !!m.on;
+      if (stopping) agentOffAt = t;
+      if (stopping && m.quiet && awake && !seq && !react) { // it's done: he stops, puffing steam, getting his breath back
+        workF = Math.min(workF, 300);
+        run([{ n: 34, pose: 'droop', start: () => { say('bot', pickNew(['*puff* *puff*', 'Phew...']), 20); if (Math.random() < 0.6) setTimeout(() => say('kettle', pickNew(['Slop till you drop.', "Once you slop, you just can't stop."]), 26), 1800); },
+          each: (k) => { if (k % 4 === 0) parts.push({ x: 76 + ox + rnd(-2, 6), y: 18, dx: rnd(-0.3, 0.3), dy: -0.45, l: 18, l0: 18, c: '#d8d4cc', cloud: 1, rs: 0.5 }); } }]);
+      }
       if (!agentOn) return;
       if (!(starting && awake)) workF = Math.max(workF, 1600); // when it starts, he locks in after the beat instead
       if (starting && awake) { // the moment it starts: he goes rigid, picks up a signal, then locks in

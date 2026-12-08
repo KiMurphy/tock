@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5
+
+- An AI agent counts as finished 40 seconds after its last change (was 3 minutes); he stops, puffing steam, and gets his breath back. If it starts again soon after, he just carries on.
+- Sometimes when he says he always wanted to be a dancer, he does the robot.
+
 ## 0.5.4
 
 - The robot's speech bubble follows the robot when he picks it up or carries it.
