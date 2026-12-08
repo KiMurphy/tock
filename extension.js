@@ -144,7 +144,7 @@ function log(msg) {
 // stored per workspace. Being awake is global: you wind him once a day.
 function getState() {
   const s = ctx.workspaceState.get('workshop.state', null) || {};
-  return { builds: s.builds || {}, current: s.current || null, outside: s.outside || [], branchMap: s.branchMap || {}, done: s.done || [], flagBranch: s.flagBranch || undefined };
+  return { builds: s.builds || {}, current: s.current || null, outside: s.outside || [], branchMap: s.branchMap || {}, done: s.done || [], flagBranch: s.flagBranch || undefined, quietOn: s.quietOn || undefined };
 }
 function setState(s) { updateStatus(s); return ctx.workspaceState.update('workshop.state', s); }
 const isAwake = () => ctx.globalState.get('workshop.awakeDay') === today();
@@ -322,8 +322,11 @@ function kindForBranch(name) {
 let currentBranch = null;
 function setCurrent(id, opts) {
   const s = getState();
-  const unflag = !!(opts.fromBar && s.flagBranch); // a ticket from the bar goes up on the board; editing on develop again flags it again
+  // a ticket started from the bar on develop/main/master: you mean to work on it there (a repo where everyone
+  // works on main, say), so the ticket goes up on the board and stays, until you leave that branch
+  const unflag = !!(opts.fromBar && s.flagBranch);
   if (unflag) delete s.flagBranch;
+  if (opts.fromBar && currentBranch && isMain(currentBranch)) s.quietOn = currentBranch;
   const sameTicket = () => { if (unflag) { setState(s); sendEvent('branchFlag', { branch: null }); } };
   if (opts.fromBar && currentBranch && !isMain(currentBranch) && !ticketRe().test(currentBranch) && s.branchMap[currentBranch] !== id) {
     s.branchMap[currentBranch] = id;
@@ -633,13 +636,14 @@ function checkAgent(now) {
 function flagBranchIfMain() {
   if (!currentBranch || !isMain(currentBranch)) return;
   const s = getState();
-  if (s.flagBranch === currentBranch) return;
+  if (s.flagBranch === currentBranch || s.quietOn === currentBranch) return; // already up, or you're working a ticket there on purpose
   s.flagBranch = currentBranch; setState(s);
   log(`Editing on ${currentBranch}: he chalks it up on the board`);
   sendEvent('branchFlag', { branch: currentBranch });
 }
 function onBranch(name) {
   const before = getState(), flagged = before.flagBranch, wasCurrent = before.current;
+  if (before.quietOn && before.quietOn !== name) { delete before.quietOn; setState(before); }
   onBranchInner(name);
   if (!flagged || flagged === name) return;
   const s = getState(); delete s.flagBranch; setState(s);
@@ -804,7 +808,7 @@ function isTestRun(label) {
   const DEFAULT = 'test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test';
   try { return new RegExp(cfg().get('testCommandPattern') || DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
-const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(install|i|ci|add|update|upgrade|up)\\b|^\\s*(yarn|pnpm|bun)\\s*$|\\b(pip3?|pipx|poetry|pipenv|conda|mamba)\\s+(install|add|sync|update)\\b|\\buv\\s+(sync|add|pip\\s+install)\\b|\\bplaywright\\s+install\\b|\\bcargo\\s+(add|install|fetch)\\b|\\bgo\\s+(get|mod\\s+download|mod\\s+tidy)\\b|\\bdotnet\\s+(restore|add\\s+package)\\b|\\bbundle(\\s+install)?\\s*$|\\bgem\\s+install\\b|\\bcomposer\\s+(install|require|update)\\b|\\bbrew\\s+(install|upgrade)\\b|\\bapt(-get)?\\s+install\\b';
+const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(?!run\\b|exec\\b|test\\b|x\\b|dlx\\b)(\\S+\\s+)*?(install|i|ci|add|update|upgrade|up)(?=\\s|$)|^\\s*(yarn|pnpm|bun)\\s*$|\\b(pip3?|pipx|poetry|pipenv|conda|mamba)\\s+(install|add|sync|update)\\b|\\buv\\s+(sync|add|pip\\s+install)\\b|\\bplaywright\\s+install\\b|\\bcargo\\s+(add|install|fetch)\\b|\\bgo\\s+(get|mod\\s+download|mod\\s+tidy)\\b|\\bdotnet\\s+(restore|add\\s+package)\\b|\\bbundle(\\s+install)?\\s*$|\\bgem\\s+install\\b|\\bcomposer\\s+(install|require|update)\\b|\\bbrew\\s+(install|upgrade)\\b|\\bapt(-get)?\\s+install\\b';
 function isInstall(label) {
   try { return new RegExp(cfg().get('installCommandPattern') || INSTALL_DEFAULT, 'i').test(label); } catch (_) { return false; }
 }

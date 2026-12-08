@@ -1126,39 +1126,40 @@
 
   // ---------- the main branch, descending ----------
   // Editing on main or master: once he's chalked it up, the main branch's robot comes down from the ceiling in a
-  // shaft of light onto the bench (yours shuffles along to make room): gold, winged, haloed. It makes its
-  // pronouncement, then the glory fades and it's just a robot he works on, until it lights up again and goes back up.
-  let angel = null; // { at, ti }
+  // shaft of light, gold, winged and haloed. Your robot shuffles aside and goes in the crate. Main says its piece,
+  // the glory fades, and it's just a robot he works on, for as long as you're on main. Leave main (or start a
+  // ticket from the bar, for repos where everyone works on main) and it lights up again and goes back up, and
+  // yours comes back out.
+  let angel = null; // { at, ti, leaveAt? }
   const AX = 84, AY = 66; // its spot: the middle of the bench, where yours usually is
-  const AF = { land: 34, speak: 62, fade: 92, work: 104, edgy: 124, gripe: 196, glow: 214, up: 226, end: 258 };
+  const AF = { land: 34, speak: 62, fade: 92, work: 104, edgy: 124, gripe: 196, rest: 230 };
   const angelF = () => (angel ? t - angel.at : -1);
+  const leavingF = () => (angel && angel.leaveAt !== undefined ? t - angel.leaveAt : -1);
+  const angelResting = () => angel && angel.leaveAt === undefined && angelF() >= AF.rest;
   function angelY() {
-    const f = angelF(); if (f < 0) return -99;
+    if (!angel) return -99;
+    const lf = leavingF();
+    if (lf >= 0) { if (lf < 10) return AY; const k = Math.min(1, (lf - 10) / 32); return Math.round(AY - (AY + 30) * k * k); }
+    const f = angelF();
     if (f < AF.land) { const k = f / AF.land; return Math.round(-6 + (AY + 6) * (1 - (1 - k) * (1 - k))); }
-    if (f < AF.up) return AY;
-    const k = (f - AF.up) / (AF.end - AF.up); return Math.round(AY - (AY + 30) * k * k);
+    return AY;
   }
   function angelGlory() { // 1 = in full glory (light, halo, wings, gold), 0 = just a robot
-    const f = angelF(); if (f < 0) return 0;
-    if (f < AF.fade) return 1;
-    if (f < AF.fade + 10) return 1 - (f - AF.fade) / 10;
-    if (f < AF.glow) return 0;
-    return Math.min(1, (f - AF.glow) / 10);
+    if (!angel) return 0;
+    const lf = leavingF(); if (lf >= 0) return Math.min(1, lf / 10);
+    const f = angelF();
+    return f < AF.fade ? 1 : Math.max(0, 1 - (f - AF.fade) / 10);
   }
-  // how far your robot has shuffled along the bench to make room
-  function benchShift() {
-    const f = angelF(); if (f < 0) return 0;
-    const ease = (k) => Math.round(30 * (1 - (1 - k) * (1 - k)));
-    if (f < 10) return ease(f / 10);
-    if (f < AF.end - 4) return 30;
-    return ease(Math.max(0, (AF.end + 6 - f) / 10));
-  }
+  // your robot: shuffles along the bench out of main's way, then into the crate until main has gone
+  function benchShift() { const f = angelF(); return f < 0 || leavingF() >= 0 ? 0 : Math.round(30 * Math.min(1, f / 10)); }
+  const benchTaken = () => !!angel && angelF() >= 20 && leavingF() < 42;
+  let crateWas = false;
   function drawAngel() {
     if (!angel) return;
-    const f = angelF();
-    if (f >= AF.end + 8) { angel = null; return; }
-    if (f >= AF.end) return; // gone up; your robot finishing its shuffle back
-    const ay = angelY(), cx = AX + 5, g = angelGlory();
+    const f = angelF(), lf = leavingF();
+    if (benchTaken() && !crateWas) { crateWas = true; puff = 8; } // into the crate
+    if (lf >= 42) { angel = null; crateWas = false; if (build) puff = 10; return; } // gone back up: yours comes back out
+    const ay = angelY(), cx = AX + 5, g = angelGlory(), flying = f < AF.land || lf >= 10;
     if (g > 0) { // the shaft of light from the ceiling, and a glow round it
       x.save();
       x.globalAlpha = 0.16 * g; R(cx - 9, 0, 18, ay + 2, '#fff4c0');
@@ -1166,8 +1167,8 @@
       x.globalAlpha = 0.26 * g; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx, ay - 9, 13, 0, Math.PI * 2); x.fill();
       x.restore();
     }
-    if (g > 0.4) { // wings, flapping (folded once it's landed)
-      const flying = f < AF.land || f >= AF.up, up = flying && Math.floor(f / 5) % 2 === 0, wy = ay - 13 + (up ? -1 : 1);
+    if (g > 0.4) { // wings: flapping in flight, folded once landed
+      const up = flying && Math.floor(f / 5) % 2 === 0, wy = ay - 13 + (up ? -1 : 1);
       [[-1, AX - 1], [1, AX + 11]].forEach(([d, wx]) => {
         const rows = !flying ? [[0, 3], [1, 3], [2, 2], [3, 1]] : up ? [[0, 6], [1, 5], [2, 4], [3, 2]] : [[0, 3], [1, 5], [2, 6], [3, 4]];
         rows.forEach(([r, w]) => R(d < 0 ? wx - w : wx, wy + r, w, 1, '#ffffff'));
@@ -1175,22 +1176,27 @@
       });
     }
     gilded(g > 0.5, () => minibot(angel.ti, AX, ay, 4, true, t));
+    botAt = [AX, ay];
     if (g > 0.4) { const hy = ay - 24 + (f % 20 < 10 ? 0 : -1); R(cx - 4, hy, 8, 1, '#f6c84c'); R(cx - 5, hy + 1, 1, 1, '#f6c84c'); R(cx + 4, hy + 1, 1, 1, '#f6c84c'); R(cx - 4, hy + 2, 8, 1, '#f6c84c'); }
     if (g > 0.9 && f % 9 === 0) parts.push({ x: cx + rnd(-14, 10), y: ay - rnd(4, 20), dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, c: pick(['#f6c84c', '#fff4c0']), note: 1 });
     if (g > 0.5 && f % 4 === 0) parts.push({ x: cx + rnd(-8, 8), y: ay - rnd(0, 22), dx: 0, dy: rnd(-0.3, 0.1), l: 6, c: '#ffffff' });
-    // what's said, and what he does
+    if (lf >= 0 || angel.quiet) return;
+    // the arrival: what's said, and what he does
     if (f === AF.land + 4) say('kettle', "It's so beautiful.", 28);
     if (f === AF.speak) { angelTalk = true; rivalSay('Look on my works, ye Mighty, and despair!'); }
     if (f === AF.work && awake && !seq) run([{ n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 20, pose: 'inspect' }]);
-    if (f === AF.edgy) { angelTalk = true; rivalSay('Branching is for losers.'); setTimeout(() => { if (angel) say('kettle', 'Wow. So edgy.', 24); }, 2400); }
+    if (f === AF.edgy) { angelTalk = true; rivalSay('Branching is for losers.'); setTimeout(() => { if (angel) say('kettle', 'OMG. So cool.', 24); }, 2400); }
     if (f === AF.gripe && awake && Math.random() < 0.6) say('bot', "We can't all be main.", 26);
   }
-  function startAngel() {
-    if (angel || !awake) return;
-    angel = { at: t, ti: build && build.type === 2 ? 3 : 2 }; // never the same kind as yours, so they're told apart once the glow's gone
+  function startAngel(quiet) {
+    if (angel) return;
+    angel = { at: quiet ? t - AF.rest : t, ti: build && build.type === 2 ? 3 : 2, quiet: !!quiet }; // never the same kind as yours
+    crateWas = !!quiet;
+    if (quiet || !awake) return;
     say('kettle', '*angelic music plays*', 30);
     if (!seq && !react) run([{ n: 12, pose: 'freeze' }, { n: 40, pose: 'idle' }]);
   }
+  function leaveAngel() { if (angel && angel.leaveAt === undefined) angel.leaveAt = t; }
 
   // ---------- parcels (installs) ----------
   function parcelBox(px, py, s) { // a cardboard box with tape down the middle, s = 1 full size
@@ -1242,13 +1248,14 @@
       [5, 9].forEach((yy) => R(bx + 1, by + yy, 10, 1, '#5e666e')); }
     drawParcels();
     // crate of shelved tickets, in the corner by the furnace
-    if (crate.length) {
-      for (let i = 0; i < Math.min(3, crate.length); i++) { const ti = crate[i]; R(17 + i * 6, 81, 5, 4, K); R(18 + i * 6, 82, 3, 3, TYPES[ti].c); R(19 + i * 6, 83, 1, 1, '#4a4a50'); }
+    const inCrate = benchTaken() && build ? [build.type].concat(crate) : crate; // yours waits in here while main has the bench
+    if (inCrate.length) {
+      for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(17 + i * 6, 81, 5, 4, K); R(18 + i * 6, 82, 3, 3, TYPES[ti].c); R(19 + i * 6, 83, 1, 1, '#4a4a50'); }
       R(14, 84, 22, 13, K); R(15, 85, 20, 12, '#8a5a3a'); R(15, 90, 20, 1, '#6b4630'); R(15, 85, 20, 1, '#a07a52');
-      if (crate.length > 3) R(32, 88, 2, 2, '#f3ead2');
+      if (inCrate.length > 3) R(32, 88, 2, 2, '#f3ead2');
     }
     // the build in progress
-    if (build && !mini && !carrying && pose !== 'inspect' && pose !== 'hatchpull' && !gone) {
+    if (build && !mini && !carrying && pose !== 'inspect' && pose !== 'hatchpull' && !gone && !benchTaken()) {
       // pacing about while tests run (turning at each end, with the odd hop), or a happy hop after a pass.
       // The robot and anything stuck on it (glue, tape) are drawn together so they move as one.
       let px = 84, hop = 0, left = false;
@@ -1550,7 +1557,7 @@
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
-      if (rival || angel) { /* a conflict on the bench, or main visiting: no daydreams, he's busy */ }
+      if (rival || (angel && !angelResting())) { /* a conflict on the bench, or main arriving: no daydreams, he's busy */ }
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
@@ -1862,6 +1869,7 @@
         pendingEvents = pendingEvents.filter((q) => q.name !== 'branchFlag'); pendingEvents.push({ name: 'branchFlag', branch: m.branch || null }); return;
       }
       boardBranch = m.branch || null;
+      if (!boardBranch || !/^(main|master)$/i.test(boardBranch)) leaveAngel();
       const want = boardWant();
       if (boardText === want) return;
       if (!awake) { boardText = want; boardN = layout(want).length; return; }
@@ -2031,7 +2039,7 @@
   // on first, so the bench always matches what the extension thinks.
   function settle() { if (pendingTake) applyTicket(pendingTake); }
   function takeTicket(m, isNew) {
-    boardBranch = null;
+    boardBranch = null; leaveAngel();
     if (build) { puff = 10; build = null; }
     pendingTake = m;
     if (!awake) { applyTicket(m); boardText = chalkText(m.label); boardN = layout(m.label).length; return; }
@@ -2182,7 +2190,8 @@
         windsNeeded = pick([1, 2, 2, 3]); hintT = m.clockedOff ? 0 : seen ? 30 : 200; // no good morning after you've clocked off
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
         crate = m.crate || []; pendingEvents = []; pendingTake = null; broken = !!m.broken;
-        boardBranch = m.flagBranch || null;
+        boardBranch = m.flagBranch || null; angel = null;
+        if (boardBranch && /^(main|master)$/i.test(boardBranch)) startAngel(true); // already on main: it's simply there
         boardText = boardWant(); boardN = layout(boardText).length;
         outside = (m.outside || []).slice(-5).map((ti, i) => ({ t: ti, x: WX + 4 + i * 7, v: (i % 2 ? 0.3 : -0.3), hop: 0 }));
         if (m.weather) weather = m.weather;

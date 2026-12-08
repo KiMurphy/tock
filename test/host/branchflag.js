@@ -33,5 +33,11 @@ const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchF
   type(); type(); console.log('edit on develop:', flags());
   set({ name: 'main' }); skew += 10000; type(); console.log('then main:', flags());
   set({ name: 'feat/ENG-5-x' }); console.log('back to the ticket:', flags());
+  // a repo where everyone works on main: start a ticket from the bar there and it stays up, edits and all
+  set({ name: 'main' }); skew += 10000; type(); type();
+  sent.length = 0;
+  wv.r({ type: 'startTicket', id: 'ENG-7', robot: 1 });
+  skew += 10000; type(); type();
+  console.log('ticket from the bar on main, then editing:', flags() || 'nothing');
   process.exit(0);
 })();

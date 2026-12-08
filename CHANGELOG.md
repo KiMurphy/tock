@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.14
+
+- Main's robot keeps the bench for as long as you're editing on main or master; your robot waits in the crate and comes back out when you leave. Start a ticket from the bar while there and he takes it that you're working on main on purpose: main goes back up and doesn't come down again until you've left and come back.
+- "Branching is for losers." now gets "OMG. So cool." from the kettle.
+- Installs are recognised with flags before the command too, like `pnpm --filter web add zod` or `pnpm -r install`.
+
 ## 0.5.13
 
 - Main's robot now lands on the bench (yours shuffles along to make room). Once it's said its piece the glory fades, it's just a robot, and he works on it a while before it lights up again and goes back up. The kettle thinks it's beautiful, and then that it's a bit edgy.
