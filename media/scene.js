@@ -2132,6 +2132,7 @@
       { n: 14, pose: 'walk', from: ox, to: X },
       { n: 8, pose: 'sreach', dir: -1, end: () => { hasTool = false; } },
       { n: 14, pose: 'walk', from: X, to: 0 },
+      ...(lamp ? [{ n: 10, pose: 'reachUp' }, { n: 6, pose: 'reachUp', end: () => { lamp = 0; } }, { n: 4, pose: 'idle' }] : []), // lights out
       { n: 22, pose: 'yawn', start: () => say('bot', '*yaaawn*', 20) },
       { n: 12, pose: 'droop', end: () => { awake = false; wind = 0; hasTool = true; keySpin = 30; windSpeed = -0.12; nextDream = t + Math.floor(rnd(50, 300) / rampMul); post({ type: 'slept' }); } },
     ]);

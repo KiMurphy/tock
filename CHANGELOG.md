@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Clocking off at night, he switches the lamp off before he goes to sleep. (Nodding off by himself, he leaves it on.)
+
 ## 1.1.1
 
 - The clock hangs a bit higher, and its glow fades right out between swells.
