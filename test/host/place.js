@@ -1,3 +1,4 @@
+process.env.TZ = 'America/New_York'; // for the time-zone fallback
 // First-run town question and "Set your town": answers are scripted, the geocoder is faked.
 const S = {}; const Module = require('module'); const L = {}; const msgs = []; let answers = [];
 const on = (n) => (fn) => { (L[n] ||= []).push(fn); return { dispose() {} }; };
@@ -31,6 +32,13 @@ const wait = (ms) => new Promise((r) => realTimeout(r, ms));
   // 4. a town that doesn't exist, then give up
   msgs.length = 0; answers = ['Nowheresville', undefined]; geo = () => ({});
   await L['cmd:tock.setPlace'](); console.log('not found:', msgs.join(' / '), '| unchanged', S.latitude);
+  // 4b. not found, then the time-zone city instead
+  msgs.length = 0; answers = ['Nowheresville', 'Use New York'];
+  geo = (url) => (url.includes('New%20York') ? { results: [{ name: 'New York', admin1: 'New York', country: 'United States', latitude: 40.71427, longitude: -74.00597 }] } : {});
+  await L['cmd:tock.setPlace'](); console.log('time-zone fallback:', msgs.join(' / '), '|', S.latitude, S.longitude);
+  // 4c. not found, skip: asked how he should talk instead
+  msgs.length = 0; answers = ['Nowheresville', 'Skip', 'Plain English']; geo = () => ({});
+  await L['cmd:tock.setPlace'](); console.log('skipped:', msgs.join(' / '), '| dialogue', S.dialogue);
   // 5. offline
   msgs.length = 0; answers = ['Paris', undefined]; geo = () => new Error('offline');
   await L['cmd:tock.setPlace'](); console.log('offline:', msgs.join(' / '));

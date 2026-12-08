@@ -867,6 +867,21 @@ async function lookUpPlace(name) { // Open-Meteo's free geocoder: the same peopl
     return (j.results || []).filter((r) => typeof r.latitude === 'number' && typeof r.longitude === 'number');
   } finally { clearTimeout(timer); }
 }
+// The city in this computer's time zone, as a fallback place: "America/New_York" -> "New York".
+function tzCity() {
+  try {
+    const z = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const city = z.includes('/') ? z.split('/').pop().replace(/_/g, ' ') : '';
+    return /^[A-Za-z .'-]{2,}$/.test(city) ? city : null;
+  } catch (_) { return null; }
+}
+// Without a place, the voice can't follow it: ask outright.
+async function askVoice() {
+  const a = await vscode.window.showInformationMessage(`No bother, the workshop stays ${placeIsSet() ? 'where it was' : 'in Glasgow'}. How should he talk?`, 'Scots', 'Plain English');
+  if (!a) return;
+  await vscode.workspace.getConfiguration('tock').update('dialogue', a === 'Scots' ? 'scottish' : 'plain', vscode.ConfigurationTarget ? vscode.ConfigurationTarget.Global : true);
+  log(`Voice set: ${a}`);
+}
 async function setPlace() {
   for (;;) {
     const q = await vscode.window.showInputBox({ title: 'Where are you?', prompt: 'Your town or city: for the weather in his window and when it gets dark', placeHolder: 'e.g. Glasgow, Leeds, Toronto', ignoreFocusOut: true });
@@ -879,9 +894,16 @@ async function setPlace() {
       return false;
     }
     if (!found.length) {
-      const a = await vscode.window.showInformationMessage(`Couldn't find "${q.trim()}". Try a bigger place nearby?`, 'Try again');
-      if (a) continue;
-      return false;
+      // Not found: try again, or fall back on the city in this computer's time zone (Europe/London -> London),
+      // which gets the daylight and roughly the weather right. Failing that, at least ask how he should talk.
+      const zone = tzCity(), a = await vscode.window.showInformationMessage(`Couldn't find "${q.trim()}". Try a bigger place nearby?`, 'Try again', ...(zone ? [`Use ${zone}`] : []), 'Skip');
+      if (a === 'Try again') continue;
+      if (zone && a === `Use ${zone}`) {
+        let z = [];
+        try { z = await lookUpPlace(zone); } catch (_) { /* offline */ }
+        if (z.length) { found = z.slice(0, 1); }
+        else { await askVoice(); return false; }
+      } else { await askVoice(); return false; }
     }
     const items = found.map((r) => ({ label: r.name, description: [r.admin1, r.country].filter(Boolean).join(', '), r }));
     const p = items.length === 1 ? items[0] : await vscode.window.showQuickPick(items, { title: 'Which one?', ignoreFocusOut: true });

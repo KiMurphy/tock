@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- If your place can't be found, he offers the city from your computer's time zone instead, or asks how he should talk.
+
 ## 0.5.3
 
 - During a merge conflict: no daydreams; the robots only bicker while you're not typing, and while you type he just works.
