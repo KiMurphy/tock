@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- Fixed a phantom merge conflict: an incoming robot could appear on its own just after the panel opened.
+- Conflicts already there when VS Code opens aren't treated as new.
+- The incoming robot keeps pace with yours as you work.
+- Panel icon is now his wind-up key.
+
 ## 0.5.1
 
 - A **Chattiness** setting (quiet, normal, chatty) for how often he talks, daydreams and sleep-talks unprompted. New users get the chatty version for their first day.
