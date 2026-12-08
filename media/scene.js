@@ -19,7 +19,7 @@
   const rb = document.createElement('div'); // the incoming robot's bubble, in a merge conflict
   rb.className = 'bub'; rb.style.transform = 'translate(-50%,-100%)'; rb.style.opacity = 0;
   wrap.appendChild(rb);
-  let rT = 0;
+  let rT = 0, binTalk = false; // binTalk: the incoming robot's bubble comes from the bin
 
   // ---------- drawing helpers ----------
   const R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(Math.round(a), Math.round(b), w, h); };
@@ -203,8 +203,8 @@
     }
     if (kT > 0 && --kT === 0) kb.style.opacity = 0;
     if (rT > 0) {
-      rb.style.fontSize = bb.style.fontSize; place(rb, RIVAL_X + 5, 50, true);
-      if (--rT === 0 || !rival) { rb.style.opacity = 0; rT = 0; }
+      rb.style.fontSize = bb.style.fontSize; place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
+      if (--rT === 0 || (!rival && !binTalk)) { rb.style.opacity = 0; rT = 0; binTalk = false; }
     }
   }
 
@@ -392,7 +392,8 @@
   // ---------- merge conflicts: an incoming robot, same model, other branch ----------
   // While git has conflicted files, a second robot (the incoming change) sits on the bench beside yours and the two bicker.
   // Resolved: he squashes them into one, stitched down the middle. Merge abandoned: the incoming one huffs off out the door.
-  let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0;
+  let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0, orbAt = -1;
+  const ORB = 46; // frames: rise and gather (0-28), flare (28-34), split apart (34-46)
   const RIVAL_X = 98;
   function bumpAt() { // a jump, a lean in, the clash, and bouncing apart: the bench robot's offset (the rival mirrors it)
     const k = 24 - bumpT;
@@ -400,8 +401,27 @@
     if (k < 12) return [4, 0];
     return [Math.max(0, 4 - (k - 12)), 0];
   }
+  function orbLift() { const f = t - orbAt; return f < 0 || f >= ORB ? 0 : f < 28 ? Math.min(6, f / 3) : f < 34 ? 6 : 6 * (1 - (f - 34) / 12); }
+  function drawOrb() { // a glowing ball round the robot while git tries the merge, bits of the other branch flying in
+    const f = t - orbAt; if (f < 0 || f >= ORB) return;
+    const cy = 57 - orbLift(), a = f < 28 ? f / 28 : f < 34 ? 1 : 1 - (f - 34) / 12;
+    x.save(); x.globalAlpha = 0.32 * a + (f >= 28 && f < 34 && f % 2 ? 0.3 : 0);
+    x.fillStyle = '#9fe6ff'; x.beginPath(); x.arc(89.5, cy, 11, 0, Math.PI * 2); x.fill();
+    x.globalAlpha = 0.6 * a; x.strokeStyle = '#e8fbff'; x.lineWidth = 1; x.beginPath(); x.arc(89.5, cy, 11 + (t % 4 < 2 ? 0 : 0.6), 0, Math.PI * 2); x.stroke();
+    x.restore();
+    if (f < 26 && f % 2 === 0) { // pieces of the incoming version streaming in from the right
+      const sx = 160, sy = rnd(38, 72), n = 12, col = build ? TYPES[build.type].c : '#9aa3ad';
+      parts.push({ x: sx, y: sy, dx: (89 - sx) / n, dy: (cy - sy) / n, l: n, c: pick(['#7fd6e0', '#9fe6ff', col, '#9aa3ad']) });
+    }
+    if (f === 34) { rival = { t: build ? build.type : 0, stage: stageOf(), emergeAt: t }; puff = 6; }
+  }
   function drawRival() {
     let dx = 0, dy = 0;
+    if (rival.emergeAt !== undefined) { const k = Math.min(1, (t - rival.emergeAt) / 12); dx -= Math.round((1 - k) * (RIVAL_X - 84)); dy -= Math.round(orbLift()); }
+    if (rival.binAt !== undefined) { // swept along the bench and off the end into the bin
+      const k = Math.min(1, (t - rival.binAt) / 12); dx += Math.round(k * 18); dy += Math.round(k * k * 14);
+      if (k >= 1) { rival = null; return; }
+    }
     if (bumpT > 0) { const [bx, by2] = bumpAt(); dx = -bx; dy = by2; }
     if (rival.squashAt) dx -= Math.round(Math.min(1, (t - rival.squashAt) / 14) * 13);
     const cx = RIVAL_X + 5 + dx;
@@ -415,7 +435,7 @@
   function bicker(peacemaker) { // the two robots have a go at each other: lines in their own bubbles, then a head-butt
     if (!rival || !build) return;
     const pairs = stageOf() < 3 ? [ // neither of them finished yet
-      ["At least I've got a head.", 'Says you, half a kit.'],
+      ["I'm all potential.", "You're all parts."],
       ["I'm nearly something.", "You're barely a robot."],
       ['I was here first.', 'Get with the times.'],
     ] : [
@@ -429,18 +449,20 @@
     setTimeout(headbutt, 6000);
     if (peacemaker) setTimeout(() => { if (rival) say('bot', pickNew(["Can't we all just get along?", 'Play nice, you two.']), 26); }, 7600); // after the clash
   }
-  function conflictBeat() { // it's arrived on the bench: a double take, the first row, and him sweating over it
+  function conflictBeat(walkedIn) { // it's on the bench: a double take, the first row, and him sweating over it
     nextBicker = t + 900; nextDaydream = Math.max(nextDaydream, t + 600);
     const hate = Math.random() < 0.5;
     run([
-      { n: 12, pose: 'freeze', start: () => say('bot', pickNew(['Wait. Two of you?', "Hang on. Which one's mine?"]), 22) },
+      walkedIn
+        ? { n: 26, pose: 'freeze', start: () => { say('bot', 'Wait. Where did you come from?', 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', "Which one's the evil twin?", 26), 1800); } }
+        : { n: 12, pose: 'freeze', start: () => say('bot', pickNew(['Wait. Two of you?', "Hang on. Which one's mine?"]), 22) },
       { n: 64, pose: 'anxious', start: () => bicker() },
       { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
       ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
     ]);
   }
   function rivalSay(txt) {
-    if (!rival) return;
+    if (!rival && !binTalk) return;
     if (window.__tockTest) window.__tockTest.said.push([t, 'incoming', txt]);
     mb.style.opacity = 0; mT = 0; mbBench = false; // one robot at a time
     rb.textContent = loc(txt); rb.style.opacity = 1; rT = 34; placeBubbles();
@@ -1070,10 +1092,11 @@
       if (left) { x.translate(px + 5, 0); x.scale(-1, 1); x.translate(-(px + 5), 0); }
       x.translate(px - 84, -hop);
       if (bumpT > 0) { const [bx, by2] = bumpAt(); x.translate(bx, by2); }
+      if (orbAt >= 0 && t - orbAt < ORB) x.translate(t % 3 === 0 ? 1 : 0, -Math.round(orbLift())); // lifted in the orb, trembling
       if (!moving && testing && awake && !broken && !mini) x.translate(t % 4 < 2 ? 0 : 1, t % 6 === 0 ? -1 : 0); // too unfinished to pace: it rattles
       if (fizzT > 0) { x.translate(t % 2 ? 1 : -1, 0); fizzT--; } // overheating: shaking harder and harder
       if (moving) gilded(build.gold, () => minibot(build.type, 84, 66, stageOf(), true, t));
-      else hotMini(84 + (pose === 'sweep' && seq ? Math.round((seq.f / 14) * 30) : 0), 66, benchHeat);
+      else hotMini(84 + (pose === 'sweep' && seq && !(rival && rival.binAt !== undefined) ? Math.round((seq.f / 14) * 30) : 0), 66, benchHeat); // (sweeping the incoming one away leaves yours be)
       if (fizzT > 0) { // glowing red hot, sparks and smoke
         x.globalAlpha = 0.25 + (16 - fizzT) * 0.03; R(82, botTop() - 2, 15, 70 - botTop(), '#ff4a2a'); x.globalAlpha = 1;
         if (t % 2 === 0) parts.push({ x: 84 + rnd(0, 12), y: botTop() + rnd(0, 4), dx: rnd(-1.2, 1.2), dy: rnd(-1.8, -0.5), l: 5, c: pick(['#f6c84c', '#ffffff', '#ff7a3a']) });
@@ -1082,6 +1105,7 @@
       stuckOn();
       x.restore();
       if (rival && !moving) drawRival();
+      drawOrb();
       if (benchHeat > 0 && t % 3 === 0) parts.push({ x: 86 + rnd(0, 6), y: 52, dx: 0, dy: -0.5, l: 10, c: '#c9d1db' });
     }
     if (boom > 0) { // the bang: a bright core and a ring blowing outwards
@@ -1109,7 +1133,7 @@
         minibot(m.t, m.x + dx, m.y + dy, 4, true, t, m.tg);
         x.restore();
       }
-      else if (m.ph < 4) minibotAt(m.t, m.x, m.y, 4, true, t, m.ph >= 2 ? floorScale(m.y) : m.ph === 1 ? 1 - (m.f / 12) * (1 - floorScale(76)) : 1);
+      else if (m.ph < 4) minibotAt(m.t, m.x, m.y, m.conflict && m.stage !== undefined ? m.stage : 4, true, t, m.ph >= 2 ? floorScale(m.y) : m.ph === 1 ? 1 - (m.f / 12) * (1 - floorScale(76)) : 1);
       else if (m.ph >= 10) {
         const st = m.conflict && m.stage !== undefined ? m.stage : 4;
         const sc = m.ph <= 11 ? floorScale(m.y) : m.ph === 12 ? floorScale(76) + (1 - floorScale(76)) * (m.f / 12) : 1, cx = m.x + 5;
@@ -1313,7 +1337,7 @@
       else if (m.ph === 12) { m.f++; const k = m.f / 12; m.x = 143 - k * 17; m.y = 76 - k * 10 - Math.sin(Math.PI * k) * 6; if (m.f >= 12) { m.ph = 13; m.y = 66; m.x = 126; } }
       else if (m.ph === 13 && m.conflict) {
         m.x -= 0.8;
-        if (m.x <= RIVAL_X) { mini = null; rival = { t: m.t, stage: m.stage }; conflictBeat(); }
+        if (m.x <= RIVAL_X) { mini = null; rival = { t: m.t, stage: m.stage }; conflictBeat(true); }
       }
       else if (m.ph === 13) {
         m.x -= 0.8;
@@ -1562,22 +1586,36 @@
         setTimeout(() => say('bot', pickNew(AGENT_LINES), 32), 2500);
       }
     },
-    conflict(m) { // git has conflicted files: the incoming version of the robot walks in
-      if (rival) return;
+    conflict(m) { // git has conflicted files: the incoming version of the robot turns up
+      if (rival || (orbAt >= 0 && t - orbAt < ORB)) return;
       if (!awake || seq || react || mini) { if (!pendingEvents.some((q) => q.name === 'conflict')) pendingEvents.push({ ...m, name: 'conflict' }); return; }
       if (!build || broken) { say('bot', pickNew(['Merge conflicts. Lovely.', 'Conflicts? Not on my bench.']), 26); return; }
-      mini = { t: build.type, x: 145, y: 72, ph: 10, f: 0, conflict: true, stage: stageOf() };
+      if (stageOf() >= 3 && Math.random() < 0.25) { // now and then, with a finished-looking robot: it seems fine, then the other one turns up
+        run([{ n: 22, pose: 'glance', start: () => say('bot', 'Did that work?', 18), end: () => { mini = { t: build.type, x: 145, y: 72, ph: 10, f: 0, conflict: true, stage: stageOf() }; } }]);
+        return;
+      }
+      // usually: the merge happens in a glowing orb on the bench, and comes out as two
+      orbAt = t;
+      run([
+        { n: 10, pose: 'freeze' },
+        { n: 14, pose: 'freeze', start: () => say('kettle', "What's happening now?", 22) },
+        { n: 22, pose: 'glance', start: () => say('bot', 'Emmm...', 18), end: () => conflictBeat(false) },
+      ]);
     },
     conflictResolved() { // all the conflicts sorted: he squashes the two into one
       if (!rival) { pendingEvents = pendingEvents.filter((q) => q.name !== 'conflict'); return; }
       if (!awake || seq || react) { if (!pendingEvents.some((q) => q.name === 'conflictResolved')) pendingEvents.push({ name: 'conflictResolved' }); return; }
+      let line = '';
       run([
-        { n: 10, pose: 'glance', start: () => say('bot', pickNew(['Right. Both of you, together.', "Fine. I'll take a bit of each."]), 26) },
+        { n: 10, pose: 'glance', start: () => { line = pickNew(['Right. Both of you, together.', "Fine. I'll take a bit of each.", 'I choose... not to choose.']); say('bot', line, 26); } },
         { n: 16, pose: 'tape', start: () => { rival.squashAt = t; } },
         { n: 14, pose: 'admire', start: () => {
           rival = null; puff = 10; stitchedUntil = t + 3000; rb.style.opacity = 0; rT = 0;
-          setTimeout(() => miniSay("We're stronger together.", 30, true), 600);
-          if (Math.random() < 0.6) setTimeout(() => say('kettle', 'Until the next merge.', 28), 3400);
+          if (line.startsWith('I choose')) setTimeout(() => say('kettle', 'Boring.', 18), 1200);
+          else {
+            setTimeout(() => miniSay(pickNew(['I contain multitudes.', 'I feel... whole.']), 30, true), 600);
+            if (Math.random() < 0.6) setTimeout(() => say('kettle', 'Until the next merge.', 28), 3400);
+          }
         } },
       ]);
     },
@@ -1587,9 +1625,18 @@
         if (!awake) { rival = null; return; } // gone by the time he wakes
         if (!pendingEvents.some((q) => q.name === 'conflictAborted')) pendingEvents.push({ name: 'conflictAborted' }); return;
       }
+      if (rival.stage < 3) { // too unfinished to walk: swept off the end of the bench into the bin, where it sulks
+        run([
+          { n: 14, pose: 'sweep', start: () => { rival.binAt = t; } },
+          { n: 6, pose: 'idle', start: () => { binBits = Math.min(3, binBits + 1); say('bot', '*clank*', 8); } },
+          { n: 26, pose: 'glance', start: () => { binTalk = true; rivalSay(pickNew(['I will have my vengeance.', "You haven't seen the last of me!", 'Your loss.'])); } },
+          { n: 10, pose: 'idle', start: () => say('bot', pickNew(['Phew.', 'Where were we?']), 20) },
+        ]);
+        return;
+      }
       rivalSay(pickNew(["Fine. I know when I'm not wanted.", 'Your loss.']));
       run([{ n: 24, pose: 'glance' }, { n: 16, pose: 'idle', start: () => {
-        mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true }; rival = null; rb.style.opacity = 0; rT = 0;
+        mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true, stage: rival.stage }; rival = null; rb.style.opacity = 0; rT = 0;
         setTimeout(() => say('bot', pickNew(['Phew.', 'Where were we?']), 20), 1500);
       } }]);
     },
@@ -1948,7 +1995,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: !!rival, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
+  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: !!rival, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.
     const holder = wrap.parentElement || document.body;

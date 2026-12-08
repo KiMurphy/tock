@@ -48,6 +48,8 @@ def run_once(browser, seed, actions):
         name = f'T-{seed}-{tickets[0]}'
         if pg.is_visible('#b-pick'):
             pg.select_option('#b-pick', '__new')
+        if not pg.is_visible('#b-id'):  # the bar is showing something else (editing a ticket, say): skip it this time
+            return name
         pg.fill('#b-id', name)
         pg.click('#b-new button[type=submit]')
         return name

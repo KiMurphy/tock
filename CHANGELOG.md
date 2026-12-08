@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Merge conflicts: the incoming robot (built as far as yours) walks in and argues with yours until you resolve it (squashed into one, stitched down the middle) or abandon the merge (it walks out). He hates conflict.
+- Merge conflicts: usually git's merge happens in a glowing orb on the bench and comes out as two robots (now and then, the incoming one just wanders in). They argue and butt heads until you resolve it (squashed into one, half in each colour, stitched down the middle) or abandon the merge (it walks out, or gets swept into the bin if it's too unfinished to walk). He hates conflict.
 - Merges and pulls no longer count as your commits.
 - No 'broken' reactions to conflict markers while a merge is in progress.
 
