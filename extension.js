@@ -571,12 +571,13 @@ function tick() {
 // so it barely shows up as typing. Instead: watch for files changing on disk that you
 // haven't been typing in. Several in a minute (or one while you're not typing at all)
 // is an agent at work. Git checkouts and pulls, and build/dependency folders, are left out.
-const IGNORE_DIRS = /[\\/](node_modules|\.git|dist|build|out|target|bin|obj|\.next|\.nuxt|coverage|__pycache__|\.venv|venv|\.vscode-test|\.turbo|\.cache)[\\/]/;
+const IGNORE_DIRS = /[\\/](node_modules|\.git|dist|build|out|target|bin|obj|\.next|\.nuxt|coverage|__pycache__|\.venv|venv|\.vscode-test|\.turbo|\.cache|test-results|playwright-report|blob-report|\.pytest_cache|\.nyc_output|htmlcov|allure-results|\.gradle|vendor|site-packages)[\\/]/;
 const typedAt = new Map();   // file -> when you last typed in it
 let diskChanges = [];        // { uri, at } not yet judged
 let agentFiles = new Map();  // file -> when an agent last changed it
 let agentUntil = 0, agentOn = false, lastGitOp = 0, agentBurst = 0;
 function onDiskChange(uri) {
+  if (runsGoing() || Date.now() < runsQuietUntil) return; // tests and installs write files of their own: that's not an agent
   if (uri.scheme !== 'file' || IGNORE_DIRS.test(uri.fsPath) || /\.(log|lock|tmp|swp)$/i.test(uri.fsPath)) return;
   diskChanges.push({ uri: uri.toString(), at: Date.now() });
   if (diskChanges.length > 500) diskChanges = diskChanges.slice(-500);
@@ -762,12 +763,51 @@ function isTestRun(label) {
   const DEFAULT = 'test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test';
   try { return new RegExp(cfg().get('testCommandPattern') || DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
+const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(install|i|ci|add|update|upgrade|up)\\b|^\\s*(yarn|pnpm|bun)\\s*$|\\b(pip3?|pipx|poetry|pipenv|conda|mamba)\\s+(install|add|sync|update)\\b|\\buv\\s+(sync|add|pip\\s+install)\\b|\\bplaywright\\s+install\\b|\\bcargo\\s+(add|install|fetch)\\b|\\bgo\\s+(get|mod\\s+download|mod\\s+tidy)\\b|\\bdotnet\\s+(restore|add\\s+package)\\b|\\bbundle(\\s+install)?\\s*$|\\bgem\\s+install\\b|\\bcomposer\\s+(install|require|update)\\b|\\bbrew\\s+(install|upgrade)\\b|\\bapt(-get)?\\s+install\\b';
+function isInstall(label) {
+  try { return new RegExp(cfg().get('installCommandPattern') || INSTALL_DEFAULT, 'i').test(label); } catch (_) { return false; }
+}
+// What a command or task is: a test run, an install, or neither. Each part of a chained command is looked at on
+// its own, install first, so `npx playwright install` and `pip install pytest` are installs, and
+// `npm ci && npm test` is a test run.
+function kindOf(label) {
+  const parts = String(label).split(/&&|\|\||;/);
+  if (parts.some((p) => !isInstall(p) && isTestRun(p))) return 'test';
+  if (parts.some(isInstall)) return 'install';
+  return null;
+}
+// Tests and installs can run in several terminals at once: he reacts when the first starts and once the
+// last one ends (failing if any of them failed). While any is going, and briefly after, files they write
+// aren't taken for an agent.
+const runs = { test: { n: 0, codes: [], outputs: [] }, install: { n: 0, codes: [] } };
+let runsQuietUntil = 0;
+const runsGoing = () => runs.test.n + runs.install.n > 0;
+function runStarted(label, source, execution) {
+  const kind = kindOf(label);
+  if (kind === 'test') testStarted(label, source, execution);
+  else if (kind === 'install') {
+    if (runs.install.n++ === 0) { runs.install.codes = []; log(`${source} "${label.slice(0, 60)}" started: parcels arriving`); sendEvent('installStart'); }
+    else log(`${source} "${label.slice(0, 60)}" started too (${runs.install.n} installs running)`);
+  }
+}
+function runEnded(label, code, source, execution) {
+  const kind = kindOf(label);
+  if (kind === 'test') return testResult(label, code, source, execution);
+  if (kind !== 'install' || runs.install.n === 0) return;
+  runs.install.n--; runsQuietUntil = Date.now() + 10000;
+  if (code !== undefined && code !== null) runs.install.codes.push(code);
+  log(`${source} "${label.slice(0, 60)}" ${code === 0 ? 'finished' : code === undefined || code === null ? 'ended' : 'failed (exit ' + code + ')'}`);
+  if (runs.install.n > 0) return;
+  const bad = runs.install.codes.find((c) => c !== 0);
+  sendEvent('installDone', { ok: bad === undefined });
+}
 // A test run starting: he gets nervous and the robot paces about until the result comes in
 let testRunning = false;
 const testOutput = new WeakMap(); // terminal run -> promise of its output text
 function testStarted(label, source, execution) {
-  if (!isTestRun(label)) return;
   testRunning = true;
+  const first = runs.test.n++ === 0;
+  if (first) { runs.test.codes = []; runs.test.outputs = []; }
   if (execution && typeof execution.read === 'function') {
     testOutput.set(execution, (async () => {
       let buf = '';
@@ -775,6 +815,7 @@ function testStarted(label, source, execution) {
       return buf;
     })());
   }
+  if (!first) { log(`${source} "${label.slice(0, 60)}" started too (${runs.test.n} test runs going)`); return; }
   log(`${source} "${label.slice(0, 60)}" started: nervous waiting`);
   sendEvent('testStart');
 }
@@ -803,12 +844,17 @@ function whoseFailure(failing) {
   if (fresh.length) return { mine: true, why: `newly failing: ${fresh.slice(0, 3).join(', ')}` };
   return { mine: false, why: `only ${failing.slice(0, 3).join(', ')}${failing.length > 3 ? '…' : ''}, which you haven't touched${lastFailing ? ' and were already failing' : ''}` };
 }
-async function testResult(label, code, source, execution) {
-  if (code === undefined || code === null) return;
-  if (!isTestRun(label)) return;
-  let output = '';
-  if (execution && testOutput.has(execution)) output = await Promise.race([testOutput.get(execution), new Promise((r) => setTimeout(() => r(''), 1500))]);
+async function testResult(label, oneCode, source, execution) {
+  if (runs.test.n === 0) return; // never saw it start
+  runs.test.n--; runsQuietUntil = Date.now() + 10000;
+  let oneOutput = '';
+  if (execution && testOutput.has(execution)) oneOutput = await Promise.race([testOutput.get(execution), new Promise((r) => setTimeout(() => r(''), 1500))]);
+  if (oneCode !== undefined && oneCode !== null) { runs.test.codes.push(oneCode); runs.test.outputs.push(oneOutput); }
+  if (runs.test.n > 0) { log(`${source} "${label.slice(0, 60)}" ${oneCode === 0 ? 'passed' : 'failed (exit ' + oneCode + ')'}, still waiting on ${runs.test.n} more`); return; }
   testRunning = false;
+  if (!runs.test.codes.length) return; // stopped without a result
+  const bad = runs.test.codes.find((c) => c !== 0);
+  const code = bad === undefined ? 0 : bad, output = runs.test.outputs.join('\n');
   const wasFailing = testsFailing;
   log(`${source} "${label.slice(0, 60)}" ${code === 0 ? 'passed' : 'failed (exit ' + code + ')'}`);
   if (code === 0) { const s = getState(); const b = currentBuild(s); if (b) { b.prog = Math.min(0.98, b.prog + (1 - b.prog) * 0.05); setState(s); send({ type: 'progress', prog: b.prog }); } }
@@ -983,6 +1029,8 @@ async function demo() {
     { label: 'Furnace trip', run: () => sendEvent('forge', { wake: true }) },
     { label: "Someone else's test fails", run: () => { log('Test: failing tests that are not yours'); sendEvent('notMine', { wake: true }); } },
     { label: 'Tests start running', run: () => { log('Test: tests running'); sendEvent('testStart', { wake: true }); } },
+    { label: 'An install starts (parcels arriving)', run: () => { log('Test: install running'); sendEvent('installStart', { wake: true }); setTimeout(() => sendEvent('installDone', { ok: true }), 15000); } },
+    { label: 'An install fails', run: () => { log('Test: install failing'); sendEvent('installStart', { wake: true }); setTimeout(() => sendEvent('installDone', { ok: false }), 9000); } },
     { label: 'A push', run: () => { lastPush = 0; onPush(currentBranch || 'feature', 'origin'); } },
     { label: 'A Copilot agent edits a load of files', run: () => { agentOn = true; agentUntil = Date.now() + 60000; agentBurst = 13; log('Test: agent working for a minute'); sendEvent('agent', { on: true, wake: true }); } },
     { label: 'Something breaks (errors)', run: () => { broken = true; log('Test: the robot blows up'); sendEvent('broke', { wake: true }); } },
@@ -1021,12 +1069,12 @@ function activate(context) {
     vscode.tasks.onDidStartTaskProcess((e) => {
       const t = e.execution.task;
       const isTestGroup = t.group && t.group.id === 'test';
-      testStarted(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), 'Task');
+      runStarted(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), 'Task');
     }),
     vscode.tasks.onDidEndTaskProcess((e) => {
       const t = e.execution.task;
       const isTestGroup = t.group && t.group.id === 'test';
-      testResult(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), e.exitCode, 'Task');
+      runEnded(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), e.exitCode, 'Task');
     }),
     vscode.commands.registerCommand('tock.menu', showMenu),
     vscode.commands.registerCommand('tock.setPlace', setPlace),
@@ -1064,13 +1112,13 @@ function activate(context) {
   if (vscode.window.onDidStartTerminalShellExecution) {
     context.subscriptions.push(vscode.window.onDidStartTerminalShellExecution((e) => {
       const cmd = (e.execution && e.execution.commandLine && e.execution.commandLine.value) || '';
-      testStarted(cmd, 'Terminal', e.execution);
+      runStarted(cmd, 'Terminal', e.execution);
     }));
   }
   if (vscode.window.onDidEndTerminalShellExecution) {
     context.subscriptions.push(vscode.window.onDidEndTerminalShellExecution((e) => {
       const cmd = (e.execution && e.execution.commandLine && e.execution.commandLine.value) || '';
-      testResult(cmd, e.exitCode, 'Terminal', e.execution);
+      runEnded(cmd, e.exitCode, 'Terminal', e.execution);
     }));
   } else {
     log('Terminal: this VS Code version cannot report command results, so terminal tests are not watched');

@@ -38,6 +38,7 @@ He starts each day asleep at the bench. Start working and he wakes up, or wind t
 - **Tickets from your branch names**, Jira-style by default. Azure DevOps numbers, t-shirt sizes and your own ticket types are a few settings away (see below).
 - **Tests from wherever you run them**, in the terminal or as a task. He only blows up over failures in code you've touched; someone else's broken test gets a shrug.
 - **Git from anywhere:** commits, pushes, merges and conflicts, whether from VS Code, the terminal or another tool.
+- **Installs:** `npm install`, `pip install`, `npx playwright install` and the like bring parcels to the door. He unpacks them when it's done, and one bursts if it fails.
 - **AI agents:** when lots of files change that you weren't typing in, his antenna picks up the signal and he gets to work. (The kettle suspects you just applied a stash.)
 - **Quiet or chatty:** if he talks too much, or not enough, there's a setting.
 
@@ -50,7 +51,7 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | In VS Code | In the workshop |
 |---|---|
 | Editing | Thinking → pottering (slow tinkering, muttering, picking up parts) → working (tools, feeding parts, the loupe, trips to the furnace, steam and oily sweat) → in the zone after about 5 minutes of steady work, or a minute of very heavy editing |
-| An AI agent changing files (several files changing on disk that you weren't typing in) | He stops dead and picks up a signal on his antenna, then goes straight to hard work, or the zone for a big batch; each file moves the robot on, and he has opinions about it (the kettle suspects you just applied a stash) |
+| An AI agent changing files (several files changing on disk that you weren't typing in, not counting while tests or installs are running, or their output folders) | He stops dead and picks up a signal on his antenna, then goes straight to hard work, or the zone for a big batch; each file moves the robot on, and he has opinions about it (the kettle suspects you just applied a stash) |
 | A commit | A stamp, then a calm moment to admire the robot (a commit also ends an agent burst) |
 | A merge conflict (git has conflicted files) | Git's merge happens in a glowing orb on the bench and comes out as two robots: yours and the incoming version. They argue and butt heads while he sweats over it. Resolve it and he squashes them into one, stitched down the middle; abandon the merge and the incoming one leaves (or gets swept into the bin, sulking) |
 | A clean merge, or pulling the team's work | A quick word, and no progress on your robot: it isn't your work |
@@ -60,6 +61,8 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | Tests passing | The robot hops, he cheers |
 | Tests failing in files you've worked on, or newly failing | The robot blows up, then he patches it up straight away for the next run |
 | Tests failing, but only ones you haven't touched that were already failing | "It wisnae me!" The robot's fine |
+| Several test runs at once (in different terminals) | One lot of nerves, and one result once the last finishes: a fail if any of them failed |
+| An install (npm, pnpm, yarn, bun, pip, poetry, uv, `playwright install`, cargo, go, dotnet restore, bundle, composer, brew) | Parcels arrive at the door and pile up while it runs; he unpacks them when it finishes. If it fails, the top one bursts |
 | Deleting a ticket's branch locally | That robot leaves |
 | A long stretch without a break | The kettle steams more and more, then offers a cuppa. Click the kettle or **Tea break** to take it |
 | A while thinking | His mind wanders: thinking noises, affirmations, nodding off, doomscrolling, selfies, buttons he shouldn't press |
@@ -83,7 +86,7 @@ If a branch name contains an ID in the common letters-dash-numbers shape (for ex
 
 ## Settings
 
-Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, end of core hours and when "late" starts, which terminal commands count as tests, which branches count as "main", and whether type errors count.
+Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, end of core hours and when "late" starts, which terminal commands count as tests or installs, which branches count as "main", and whether type errors count.
 
 ### Setting it up for your team
 

@@ -81,6 +81,10 @@
   let lamp = 0, dk = 0, fb = 0, letter = null, look = 0, parts = [];
   let build = null;            // { type, prog }
   let crate = [];              // shelved builds (types) for other branches
+  // An install running: parcels come in at the door and stack up beside it. Done, he unpacks them;
+  // failed, the top one falls and bursts. Each parcel slides in over its first PARCEL_IN ticks.
+  let parcels = [], installing = false, nextParcel = 0, unpackFrom = -1, installNagged = false;
+  const PARCEL_IN = 14, PARCEL_SPOTS = [[135, 89], [146, 89], [140, 81], [151, 81], [145, 73]];
   let letters = 0, mini = null, door = 0, outside = [];
   let awake = false, wind = 0, keySpin = 0, windSpeed = 0, keyA = 0, wakeT = 0;
   let bT = 0, kT = 0;
@@ -1116,6 +1120,40 @@
     if (t % 4 < 2) { R(cx - 6, cy - 4, 3, 2, K); R(cx + 4, cy - 6, 2, 3, K); }
   }
 
+  // ---------- parcels (installs) ----------
+  function parcelBox(px, py, s) { // a cardboard box with tape down the middle, s = 1 full size
+    const w = Math.max(4, Math.round(11 * s)), h = Math.max(3, Math.round(8 * s));
+    R(px, py, w, h, K); R(px + 1, py + 1, w - 2, h - 2, '#b8875a'); R(px + 1, py + 1, w - 2, 1, '#cfa274');
+    R(px + w - 3, py + 2, 2, h - 3, '#9a6e46'); // the shaded side
+    R(px + Math.floor(w / 2) - 1, py + 1, 2, h - 2, '#e3cf9c'); // tape
+    if (w >= 9) { R(px + 2, py + h - 3, 3, 1, '#f3ead2'); R(px + 2, py + h - 2, 2, 1, '#f3ead2'); } // label
+  }
+  function addParcel() {
+    if (parcels.length >= PARCEL_SPOTS.length) return;
+    parcels.push({ f: 0, spot: PARCEL_SPOTS[parcels.length] });
+    door = 1;
+  }
+  function drawParcels() {
+    if (installing && parcels.length < PARCEL_SPOTS.length && t >= nextParcel) { addParcel(); nextParcel = t + Math.floor(rnd(22, 34)); }
+    let arriving = false;
+    for (const p of parcels) {
+      if (p.f < PARCEL_IN) { p.f++; arriving = true; }
+      const k = p.f / PARCEL_IN, [tx, ty] = p.spot; // from just inside the door (small, at the back) to its spot on the pile
+      parcelBox(Math.round(145 + (tx - 145) * k), Math.round(64 + (ty - 64) * k), 0.6 + 0.4 * k);
+    }
+    if (!arriving && door && !mini && parcels.length && parcels[parcels.length - 1].f >= PARCEL_IN) door = 0;
+    if (!installNagged && installing && parcels.length >= 3 && awake && !seq && Math.random() < 0.02) {
+      installNagged = true;
+      say('kettle', pickNew(['How many dependencies does one robot need?', "That's a lot of boxes.", 'Hope you kept the receipts.']), 28);
+    }
+    // unpacking: one at a time, top of the pile first, each with a wee puff of dust
+    if (unpackFrom >= 0 && !arriving && t >= unpackFrom && parcels.length) {
+      const p = parcels.pop(); unpackFrom = t + 7;
+      for (let i = 0; i < 4; i++) parts.push({ x: p.spot[0] + 5 + rnd(-2, 2), y: p.spot[1] + 4, dx: rnd(-0.3, 0.3), dy: rnd(-0.5, -0.1), l: 12, l0: 12, c: '#c9b08a', cloud: 1, rs: 0.4 });
+      if (!parcels.length) unpackFrom = -1;
+    }
+  }
+
   // ---------- bench, tray, bin, crate ----------
   function bench() {
     // tray of spare parts at the end of the bench
@@ -1130,7 +1168,7 @@
       R(bx - 1, by - 1, 14, 3, K); R(bx, by, 12, 1, '#9aa3ad');
       R(bx, by + 2, 12, 12, K); R(bx + 1, by + 2, 10, 11, '#6e767e'); R(bx + 2, by + 3, 1, 9, '#8a929a');
       [5, 9].forEach((yy) => R(bx + 1, by + yy, 10, 1, '#5e666e')); }
-    // crate of shelved builds (other branches)
+    drawParcels();
     // crate of shelved tickets, in the corner by the furnace
     if (crate.length) {
       for (let i = 0; i < Math.min(3, crate.length); i++) { const ti = crate[i]; R(17 + i * 6, 81, 5, 4, K); R(18 + i * 6, 82, 3, 3, TYPES[ti].c); R(19 + i * 6, 83, 1, 1, '#4a4a50'); }
@@ -1744,6 +1782,29 @@
           if (line.includes('on fire')) setTimeout(() => miniSay('...Just kidding.'), 3600);
         } },
       ]);
+    },
+    installStart() { // the first of any installs running: deliveries
+      installing = true; installNagged = false; unpackFrom = -1;
+      if (!parcels.length) { addParcel(); nextParcel = t + 24; }
+      if (awake && !seq && !react) say('bot', pickNew(['Parcel for me?', 'Ooh, deliveries.', 'Is that the postie?']), 24);
+    },
+    installDone(m) { // the last install finished: unpack, or the top one bursts
+      installing = false;
+      if (!parcels.length) return;
+      if (m && m.ok === false) {
+        const p = parcels.pop(), [tx, ty] = p.spot;
+        for (let i = 0; i < 12; i++) parts.push({ x: tx + 4, y: ty + 2, dx: rnd(-1.6, 1.6), dy: rnd(-2.2, -0.4), l: 20, c: pick(['#b8875a', '#cfa274', '#e3cf9c', '#9aa3ad', K]), grav: 1 });
+        for (let i = 0; i < 5; i++) parts.push({ x: tx + 4 + rnd(-3, 3), y: ty, dx: rnd(-0.3, 0.3), dy: rnd(-0.5, -0.2), l: 26, l0: 26, c: '#8a8a8a', cloud: 1 });
+        unpackFrom = t + 60; // the rest go back after a bit
+        if (awake && !seq) {
+          const line = pickNew(['Damaged in transit.', 'Return to sender!', "That's not what I ordered."]);
+          run([{ n: 6, pose: 'freeze' }, { n: 22, pose: 'alarm', start: () => say('bot', line, 26) }]);
+          if (Math.random() < 0.5) setTimeout(() => say('kettle', pickNew(['Dependency hell.', 'Version conflict. Classic.']), 24), 2400);
+        }
+      } else {
+        unpackFrom = t + 12;
+        if (awake && !seq && !react && Math.random() < 0.7) say('bot', pickNew(['Right, where does all this go?', 'All present and correct.', 'Unpacked. Mostly.']), 26);
+      }
     },
     broke(m) {
       if (m && m.tests && waitNerves('broke', m)) return;

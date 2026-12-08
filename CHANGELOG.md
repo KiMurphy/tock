@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.9
+
+- Installs get their own moment: parcels arrive at the door and pile up while it runs. He unpacks them when it's done, and the top one bursts if it fails. `npx playwright install` and `pip install pytest` count as installs, not test runs.
+- Test runs and installs no longer look like an AI agent. Files they write (Playwright's `test-results/` and `playwright-report/`, coverage, caches) are ignored, and so is anything changing while one is running.
+- Several test runs at once (in different terminals) get one lot of nerves and one result, once the last has finished.
+
 ## 0.5.8
 
 - When he and the kettle would talk over each other in a narrow panel, the second one now waits until the first has finished, then says it. Speech bubbles no longer jump about mid-sentence. In a wide panel they can still talk at once, side by side.

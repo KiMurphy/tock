@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "Tock: a wind-up tinkerer who works when you do. He builds a robot for each ticket as you code.",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {
@@ -117,6 +117,11 @@
           "type": "string",
           "default": "test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test",
           "description": "Regex matched against terminal commands and task names. Matching commands make him cheer or panic depending on the exit code."
+        },
+        "tock.installCommandPattern": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Regex for commands that install dependencies (parcels arrive at the door). Leave empty for the built-in list: npm/pnpm/yarn/bun install, pip, poetry, uv, `playwright install`, cargo, go get, dotnet restore, bundle, composer, brew and more. Installs are checked before tests, so `pip install pytest` counts as an install."
         },
         "tock.mainBranches": {
           "type": "array",
