@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Tidier credits.
+
 ## 1.0.1
 
-- A Sponsor link (Ko-fi) on the extension page, for anyone who wants to buy the kettle a refill. Nothing changes in the workshop itself.
+- A Sponsor link (Ko-fi) on the extension page and in the credits. Nothing changes in the workshop itself.
 
 ## 1.0.0
 

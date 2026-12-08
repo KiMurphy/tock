@@ -123,11 +123,11 @@ Everything stays on your machine. He watches edits, errors, git, the terminal ou
 
 ## Credits
 
-Made by Ki Murphy. If he's made your day a bit better, you can [buy the kettle a refill](https://ko-fi.com/kimurphy).
+Made by Ki Murphy. If I've made your day a wee bit better, you can [buy me a coffee](https://ko-fi.com/kimurphy).
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
 
-Found a bug, or got an idea for him? [Open an issue](https://github.com/KiMurphy/tock/issues).
+Found a bug or got an idea? [Open an issue](https://github.com/KiMurphy/tock/issues).
 
 ## How it's built
 
