@@ -591,7 +591,11 @@ const typedAt = new Map();   // file -> when you last typed in it
 let diskChanges = [];        // { uri, at } not yet judged
 let agentFiles = new Map();  // file -> when an agent last changed it
 let agentUntil = 0, agentOn = false, lastGitOp = 0, agentBurst = 0;
+// git itself touching its own files: a checkout, pull, stash or reset is under way. Seen directly, because
+// VS Code's git view can take a while to catch up (longer when the switch happened outside VS Code).
+const GIT_OP = /[\\/]\.git[\\/](HEAD|ORIG_HEAD|FETCH_HEAD|index|refs[\\/]stash)$/;
 function onDiskChange(uri) {
+  if (uri.scheme === 'file' && GIT_OP.test(uri.fsPath)) { lastGitOp = Date.now(); return; }
   if (runsGoing() || Date.now() < runsQuietUntil) return; // tests and installs write files of their own: that's not an agent
   if (uri.scheme !== 'file' || IGNORE_DIRS.test(uri.fsPath) || /\.(log|lock|tmp|swp)$/i.test(uri.fsPath)) return;
   diskChanges.push({ uri: uri.toString(), at: Date.now() });
@@ -603,7 +607,7 @@ function checkAgent(now) {
   diskChanges = diskChanges.filter((c) => now - c.at <= 4000);
   const fresh = [];
   for (const c of ready) {
-    if (Math.abs(c.at - lastGitOp) < 8000 || Math.abs(c.at - lastBranchChange) < 8000) continue; // git did that
+    if (Math.abs(c.at - lastGitOp) < 12000 || Math.abs(c.at - lastBranchChange) < 12000) continue; // git did that
     if (now - (typedAt.get(c.uri) || 0) < 120000) continue;                                      // your own file and save
     if (!agentFiles.has(c.uri) || now - agentFiles.get(c.uri) > 60000) fresh.push(c.uri);
     agentFiles.set(c.uri, c.at);
@@ -732,6 +736,10 @@ async function initGit() {
   const api = exports.getAPI(1);
   const watch = (repo) => {
     log(`Git: watching ${repo.rootUri ? repo.rootUri.fsPath : 'a repository'}`);
+    try { // git's own files, in case the workspace watcher leaves .git out
+      const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(repo.rootUri, '.git/{HEAD,ORIG_HEAD,FETCH_HEAD,index}'));
+      w.onDidChange(onDiskChange); w.onDidCreate(onDiskChange); ctx.subscriptions.push(w);
+    } catch (_) { /* not available: the git view's own updates still count */ }
     let lastBranch = repo.state.HEAD && repo.state.HEAD.name;
     let lastCommit = repo.state.HEAD && repo.state.HEAD.commit;
     const upOf = (h) => (h && h.upstream ? `${h.upstream.remote}/${h.upstream.name}` : null);

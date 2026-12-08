@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.11
+
+- A branch switch, pull or stash no longer looks like an AI agent when VS Code's git view is slow to notice it (for example, when you switch branch outside VS Code). He watches git's own files for that now.
+
 ## 0.5.10
 
 - Editing on develop, main or master: he rubs the ticket off the board and chalks up the branch with a "!", and the kettle may ask who needs a branching strategy. Only once you start editing there, since checking it out to pull or branch off is normal. The robot keeps building, and the ticket goes back up when you switch to another branch.

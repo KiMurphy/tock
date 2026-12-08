@@ -45,5 +45,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   fire('edit', { document: open, contentChanges: [{ text: 'y', range: { start: { line: 2 }, end: { line: 2 } } }] });
   console.log('you typing:', logs.some((l) => /typing again/.test(l)) ? 'ended' : 'still on (wrong)');
   // a checkout: files change right after a branch switch -> ignored
+  skew += 120000; await wait(5000);
+  const before = sent.filter((m) => m.type === 'event' && m.name === 'agent').length;
+  disk('/w/.git/index'); disk('/w/.git/HEAD');
+  for (let i = 0; i < 20; i++) disk(`/w/src/other/f${i}.ts`);
+  await wait(4600);
+  console.log('a checkout git reported late:', sent.filter((m) => m.type === 'event' && m.name === 'agent').length > before ? 'agent (wrong)' : 'no agent');
   process.exit(0);
 })();
