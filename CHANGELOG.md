@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- A Sponsor link (Ko-fi) on the extension page, for anyone who wants to buy the kettle a refill. Nothing changes in the workshop itself.
+
 ## 1.0.0
 
 First release.

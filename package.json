@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "A wind-up tinkerer who works when you do. He builds a robot for every ticket while you code.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {
@@ -13,6 +13,9 @@
     "url": "https://github.com/KiMurphy/tock/issues"
   },
   "homepage": "https://github.com/KiMurphy/tock#readme",
+  "sponsor": {
+    "url": "https://ko-fi.com/kimurphy"
+  },
   "keywords": [
     "pixel art",
     "companion",
