@@ -283,6 +283,21 @@
           ],
           "description": "How he and the kettle talk."
         },
+        "tock.chattiness": {
+          "type": "string",
+          "enum": [
+            "quiet",
+            "normal",
+            "chatty"
+          ],
+          "default": "normal",
+          "enumDescriptions": [
+            "Half as often: he mostly speaks when something happens",
+            "The usual (chatty for your first day, so you get to know him)",
+            "Twice as often"
+          ],
+          "description": "How often he and the kettle chat, daydream and talk in his sleep when nothing in particular is happening. Reactions to your work (tests, commits, merges) aren't affected."
+        },
         "tock.textSize": {
           "type": "string",
           "enum": [

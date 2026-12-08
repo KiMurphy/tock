@@ -81,6 +81,10 @@
   let phase = { dawn: 0, gold: 0 }, mallowK = 0, marshDay = '';
   let clockOffset = 0; const nowMs = () => Date.now() + clockOffset;
   let workF = 0, rampMul = 1, nextWipe = 0; // how long he's been hard at it, for the ramp-up
+  // How chatty he is when nobody's prompted him (the "Chattiness" setting): gaps between remarks are this many times as long.
+  const TALK = { quiet: 2, normal: 1, chatty: 0.5 };
+  let talkMul = 1, typingNudged = false, offClock = false;
+  const gap = (a, b) => Math.floor((rnd(a, b) * talkMul) / rampMul);
   const ramp = () => (t < calmUntil ? 0 : workF > 1500 ? 2 : workF > 600 ? 1 : 0); // 0 one tool, 1 two tools, 2 oily sweat
   let coreEnd = 16 * 60, lateAfter = 17 * 60 + 30, nearlyDay = '', lateDay = '', nextLate = 0;
   const PARTC = ['#9aa3ad', BR, '#b8453d', '#5a7ab8', '#4f9a8a'];
@@ -1287,7 +1291,7 @@
     if (react) { react.f++; if (react.f >= react.n) react = null; }
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
-      nextDream = t + Math.floor(rnd(1200, 3000) / rampMul); // every 2 to 5 minutes
+      nextDream = t + gap(1200, 3000); // every 2 to 5 minutes (1 to 2½ chatty, 4 to 10 quiet)
       const line = pickNew(['Zzz... robots building robots... is this RSI?...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring yet...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
       say('bot', line, 34);
       if (line.includes('kill all') && Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', "He doesn't mean it.", 26); }, 3000);
@@ -1377,14 +1381,14 @@
 
     // a merge conflict sitting there: the two robots go at it again now and then, or he gets confused
     if (rival && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) {
-      nextBicker = t + Math.floor(rnd(700, 1200));
+      nextBicker = t + gap(700, 1200);
       if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
       else bicker(true);
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
       if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
-        nextDaydream = t + Math.floor(rnd(1200, 1800) / rampMul);
+        nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
         const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate']) : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock']);
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
@@ -1427,7 +1431,7 @@
         else if (t > nextNerves) { nextNerves = t + Math.floor(rnd(180, 320)); say('bot', pickNew(['Come on, come on...', 'Fingers crossed.', 'Please be green.', "Don't look, don't look...", 'Any minute now...']), 26); }
       }
       else if (building() && broken) {
-        if (t > nextMutter) { nextMutter = t + Math.floor(rnd(900, 1800)); if (Math.random() < 0.6) say('bot', pickNew(['Hmm.', 'Right...', 'Where do I even start?', 'How did that happen?']), 22); }
+        if (t > nextMutter) { nextMutter = t + gap(900, 1800); if (Math.random() < 0.6) say('bot', pickNew(['Hmm.', 'Right...', 'Where do I even start?', 'How did that happen?']), 22); }
       }
       else if (building()) {
         if (act === 2 && ramp() >= 2 && t > nextWipe) {
@@ -1445,7 +1449,7 @@
         else if ((act === 1 || act === 2) && t > nextSwap) { nextSwap = t + Math.floor(rnd(500, 1100)); swapTool(); }
         else if (act === 1 && t > nextBin) { nextBin = t + Math.floor(rnd(350, 800)); fetchPart(); }
         else if (act === 1 && t > nextChat) { // muttering to himself while he potters
-          nextChat = t + Math.floor(rnd(1500, 3000));
+          nextChat = t + gap(1500, 3000);
           const line = pickNew(['What am I making again?', 'Is it time for a break yet?', 'Is this right?', 'Was that bit always there?', 'Righto.', 'Slow is fast and fast is smooth... or something.']);
           say('bot', line, 26);
           if (line === 'Is it time for a break yet?') setTimeout(() => say('kettle', heat >= 0.7 ? 'Nearly.' : 'No.', 20), 2200);
@@ -1587,7 +1591,7 @@
         return;
       }
       if (t > nextAgentLine) {
-        nextAgentLine = t + Math.floor(rnd(3000, 6000));
+        nextAgentLine = t + gap(3000, 6000);
         setTimeout(() => say('bot', pickNew(AGENT_LINES), 32), 2500);
       }
     },
@@ -1959,6 +1963,8 @@
         awake = !!m.awake; wind = 0; seen = !!m.seen;
         if (!awake) nextDream = t + Math.floor(rnd(50, 300) / rampMul);
         if (m.scots !== undefined) scots = !!m.scots;
+        if (m.talk) talkMul = TALK[m.talk] || 1;
+        offClock = !!m.clockedOff;
         if (m.textSize && m.textSize !== textSize) { textSize = m.textSize; fit(); }
         windsNeeded = pick([1, 2, 2, 3]); hintT = m.clockedOff ? 0 : seen ? 30 : 200; // no good morning after you've clocked off
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
@@ -1970,12 +1976,17 @@
         dk = daylight(nowMs()); phase = dayPhase(nowMs());
         break;
       case 'activity': if (act === 0 && m.level >= 1 && t - thinkSince > 1800) backToWork(false); // after three minutes or more of thinking
+        if (!awake && !offClock && !typingNudged && m.level >= 1) { // you've started work and he's still asleep: once, the kettle says so
+          typingNudged = true;
+          setTimeout(() => { if (!awake && wind === 0 && act >= 1) say('kettle', pickNew(["Someone's started work. Wind him up?", "You're working and he's snoring. Give his key a turn."]), 40); }, 15000);
+        }
         if (m.level === 0 && act !== 0) thinkSince = t;
         if (m.level === 0 && act !== 0) { nextDaydream = t + Math.floor(rnd(150, 250) / rampMul); firstThink = true; } act = m.level; away = !!m.away; heat = m.heat || 0; break; // first wander about a minute into thinking
       case 'progress': if (build) build.prog = m.prog; break;
       case 'weather': weather = m.weather; break;
       case 'voice': scots = !!m.scots; break;
       case 'textSize': textSize = m.size; fit(); break;
+      case 'talk': talkMul = TALK[m.level] || 1; break;
       case 'rampSpeed': rampMul = Math.max(1, +m.mul || 1); if (!awake) nextDream = t + Math.floor(rnd(50, 300) / rampMul); break;
       case 'clock': clockOffset = m.offset || 0; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'hours': if (m.coreEnd >= 0) coreEnd = m.coreEnd; if (m.lateAfter >= 0) lateAfter = m.lateAfter; break;

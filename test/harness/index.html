@@ -113,7 +113,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     <div class="row"><button class="btn ghost" id="kettle">Kettle offers a cuppa</button><button class="btn ghost" id="coffee">Tea break</button></div>
     <label class="chk" for="tod" style="margin-top:10px">Time of day (a December day in Glasgow): <b id="todl" style="color:var(--ink);font-weight:600">12:00</b></label>
     <input type="range" id="tod" min="7" max="19" step="0.25" value="12" style="width:100%;accent-color:#c9a14a" aria-label="Time of day">
-    <div class="row" style="margin-top:8px"><button class="btn ghost" id="voice">Voice: Scottish</button><button class="btn ghost" id="tsize">Text: medium</button><button class="btn ghost" id="goldnext">Next comeback: gold-plating</button><button class="btn ghost" id="weather">Weather: rain, 9°C</button><button class="btn ghost" id="mallow">Marshmallow time</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="voice">Voice: Scottish</button><button class="btn ghost" id="tsize">Text: medium</button><button class="btn ghost" id="talk">Chattiness: normal</button><button class="btn ghost" id="goldnext">Next comeback: gold-plating</button><button class="btn ghost" id="weather">Weather: rain, 9°C</button><button class="btn ghost" id="mallow">Marshmallow time</button></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="off">Clock off</button><button class="btn ghost" id="morning">Next morning</button></div>
   </section>
 </div>
@@ -283,6 +283,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   $('mallow').onclick = () => { log('Marshmallow time'); ev('marshmallow', { wake: true }); };
   let scots = true;
   $('goldnext').onclick = () => { send({ type: 'goldNext' }); log('The next ticket you bring back from Done gets gold-plated'); };
+  let talk = 'normal';
+  $('talk').onclick = () => { talk = { normal: 'chatty', chatty: 'quiet', quiet: 'normal' }[talk]; $('talk').textContent = 'Chattiness: ' + talk; send({ type: 'talk', level: talk }); log('Chattiness: ' + talk); };
   let tsize = 'medium';
   $('tsize').onclick = () => { tsize = { small: 'medium', medium: 'large', large: 'small' }[tsize]; $('tsize').textContent = 'Text: ' + tsize; send({ type: 'textSize', size: tsize }); log('Text size: ' + tsize); };
   $('voice').onclick = () => { scots = !scots; $('voice').textContent = 'Voice: ' + (scots ? 'Scottish' : 'plain'); send({ type: 'voice', scots }); log('Voice: ' + (scots ? 'Scottish' : 'plain (outside Scotland)')); };

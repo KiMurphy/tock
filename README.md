@@ -58,7 +58,7 @@ Click him for a wee dance.
 
 ## Settings
 
-Search "Tock" in Settings: speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, end of core hours and when "late" starts, which terminal commands count as tests, which branches count as "main", and whether type errors count.
+Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, end of core hours and when "late" starts, which terminal commands count as tests, which branches count as "main", and whether type errors count.
 
 ### Setting it up for your team
 

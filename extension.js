@@ -181,6 +181,7 @@ function sendInit() {
     seen: !!ctx.globalState.get('workshop.everWound'),
     scots: scottishVoice(),
     textSize: cfg().get('textSize', 'medium'),
+    talk: chattiness(),
     clockedOff: ctx.globalState.get('workshop.sleptDay') === today(), // asleep because you clocked off today, not because it's a new morning
     build: buildMsg(currentBuild(s)),
     crate: crateList(s),
@@ -830,6 +831,16 @@ function scottishVoice() {
   return inScotland(Number(cfg().get('latitude')), Number(cfg().get('longitude')));
 }
 
+// How chatty he is unprompted. On "normal", someone new to him gets the chatty version for their first day,
+// so they see what he does without waiting hours.
+function chattiness() {
+  const c = cfg().get('chattiness', 'normal');
+  if (c !== 'normal') return c;
+  const first = ctx.globalState.get('tock.firstSeen');
+  if (!first) { ctx.globalState.update('tock.firstSeen', Date.now()); return 'chatty'; }
+  return Date.now() - first < 24 * 3600 * 1000 ? 'chatty' : 'normal';
+}
+
 // ---------- where he lives ----------
 // The weather in his window, when it gets dark, and whether he speaks Scots all come from a place.
 // Until you pick one, the workshop is in Glasgow. Asked once, on first run; "Tock: Set your location…" changes it.
@@ -1015,7 +1026,7 @@ function activate(context) {
       log('Tock reset');
       sendInit();
     }),
-    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (aff('coreHoursEnd') || aff('lateAfter')) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
+    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (aff('coreHoursEnd') || aff('lateAfter')) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
   );
 
   // Terminal results need VS Code's shell integration (on by default).
