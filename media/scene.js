@@ -412,7 +412,7 @@
     if (bumpT > 0) bumpT--;
   }
   function headbutt() { bumpT = 24; }
-  function bicker() { // the two robots have a go at each other: lines in their own bubbles, then a head-butt
+  function bicker(peacemaker) { // the two robots have a go at each other: lines in their own bubbles, then a head-butt
     if (!rival || !build) return;
     const pairs = stageOf() < 3 ? [ // neither of them finished yet
       ["At least I've got a head.", 'Says you, half a kit.'],
@@ -427,6 +427,7 @@
     miniSay(line, 30, true);
     setTimeout(() => rivalSay(reply), 3000);
     setTimeout(headbutt, 6000);
+    if (peacemaker) setTimeout(() => { if (rival) say('bot', pickNew(["Can't we all just get along?", 'Play nice, you two.']), 26); }, 7600); // after the clash
   }
   function conflictBeat() { // it's arrived on the bench: a double take, the first row, and him sweating over it
     nextBicker = t + 900; nextDaydream = Math.max(nextDaydream, t + 600);
@@ -1349,7 +1350,7 @@
     if (rival && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) {
       nextBicker = t + Math.floor(rnd(700, 1200));
       if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
-      else bicker();
+      else bicker(true);
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
