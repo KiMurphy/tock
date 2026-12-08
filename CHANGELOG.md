@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8
+
+- When he and the kettle would talk over each other in a narrow panel, the second one now waits until the first has finished, then says it. Speech bubbles no longer jump about mid-sentence. In a wide panel they can still talk at once, side by side.
+
 ## 0.5.7
 
 - His thinking mutters share one memory, so the line he opens a thinking spell with doesn't come straight back a minute later.

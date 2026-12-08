@@ -84,6 +84,10 @@
   let letters = 0, mini = null, door = 0, outside = [];
   let awake = false, wind = 0, keySpin = 0, windSpeed = 0, keyA = 0, wakeT = 0;
   let bT = 0, kT = 0;
+  // When he and the kettle would talk over each other and there's no room side by side, the second one waits
+  // until the first has finished, then says it. Whoever is already talking keeps their spot, so no bubble jumps.
+  const heldLine = { bot: null, kettle: null }, quietSince = { bot: 0, kettle: 0 };
+  let newcomer = null; // whose bubble came up second, while both are up: that one gives way
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
@@ -168,7 +172,18 @@
     if (t - (saidAt.get(txt) ?? -1e9) < 300) return; // just said that
     if (window.__tockTest) window.__tockTest.said.push([t, who, txt]);
     saidAt.set(txt, t);
-    const el = who === 'bot' ? bb : kb;
+    const el = who === 'bot' ? bb : kb, other = who === 'bot' ? kb : bb;
+    if (on(other)) {
+      // try it where it would go; if it can't sit beside the other bubble, hold the line for later
+      const was = [el.style.opacity, Array.from(el.childNodes)];
+      el.textContent = loc(txt).replace(/~~/g, ''); el.style.opacity = 1; newcomer = who;
+      if (placeBubbles(true)) {
+        el.textContent = ''; was[1].forEach((n) => el.appendChild(n)); el.style.opacity = was[0];
+        if (el.style.opacity !== '1') newcomer = null;
+        heldLine[who] = [txt, dur, t]; placeBubbles(); return;
+      }
+    } else newcomer = null;
+    heldLine[who] = null;
     // ~~word~~ is drawn struck through (his "Tock... I mean talk" slip); everything else stays plain text
     el.textContent = '';
     loc(txt).split(/~~(.*?)~~/).forEach((part, i) => {
@@ -197,21 +212,22 @@
     el.style.setProperty('--tx', Math.max(14, Math.min(w - 14, sx)) + 'px');
     el.dataset.side = sx < w / 2 ? 'l' : 'r'; // which way the tail leans (the robots' bubbles use it)
   }
-  function placeBubbles() {
+  const on = (el) => el.style.opacity !== '0' && el.style.opacity !== '' && el.textContent;
+  function placeBubbles(trying) {
     place(bb, (awake ? 80 : 102) + ox, awake ? 12 : 34, true, (awake ? 73 : 102) + ox); // tail lands left of his antenna, so it's him talking, not it
     place(kb, 3, 18, false, 10);
-    // both talking at once in a small panel
-    const on = (el) => el.style.opacity !== '0' && el.style.opacity !== '' && el.textContent;
-    if (on(bb) && on(kb)) {
-      const bL = bb.offsetLeft, bT2 = bb.offsetTop, kL = kb.offsetLeft, kT2 = kb.offsetTop;
-      const overlap = kL < bL + bb.offsetWidth && bL < kL + kb.offsetWidth && kT2 < bT2 + bb.offsetHeight && bT2 < kT2 + kb.offsetHeight;
-      if (overlap) {
-        // slide his bubble right if there's room, so the kettle's bubble stays above the kettle; otherwise drop the kettle's below his
-        const right = kL + kb.offsetWidth + 4;
-        if (right + bb.offsetWidth <= wrap.clientWidth - 2) { bb.style.left = right + 'px'; aimTail(bb); }
-        else kb.style.top = Math.min(wrap.clientHeight - kb.offsetHeight - 2, bT2 + bb.offsetHeight + 3) + 'px';
-      }
-    }
+    // both talking at once: if the bubbles overlap, his slides right of the kettle's when there's room
+    if (!on(bb) || !on(kb)) { newcomer = null; return false; }
+    const clash = () => kb.offsetLeft < bb.offsetLeft + bb.offsetWidth && bb.offsetLeft < kb.offsetLeft + kb.offsetWidth
+      && kb.offsetTop < bb.offsetTop + bb.offsetHeight && bb.offsetTop < kb.offsetTop + kb.offsetHeight;
+    if (!clash()) return false;
+    const right = kb.offsetLeft + kb.offsetWidth + 4;
+    if (right + bb.offsetWidth <= wrap.clientWidth - 2) { bb.style.left = right + 'px'; aimTail(bb); return false; }
+    if (trying) return true; // no room: the caller holds the new line back
+    // already both up and now clashing (he walked, say): the one that came second drops out of the way
+    if (newcomer === 'bot') bb.style.top = Math.min(wrap.clientHeight - bb.offsetHeight - 2, kb.offsetTop + kb.offsetHeight + 3) + 'px';
+    else kb.style.top = Math.min(wrap.clientHeight - kb.offsetHeight - 2, bb.offsetTop + bb.offsetHeight + 3) + 'px';
+    return false;
   }
   function bubbles() {
     placeBubbles();
@@ -222,6 +238,14 @@
       if (--mT === 0 || (!mini && !mbBench)) { mb.style.opacity = 0; mT = 0; mbBench = false; }
     }
     if (kT > 0 && --kT === 0) kb.style.opacity = 0;
+    // a held line goes once the other has been quiet a moment, so it reads as a reply; stale ones are dropped
+    for (const who of ['bot', 'kettle']) {
+      const other = who === 'bot' ? kb : bb;
+      if (on(other)) quietSince[who] = t;
+      const h = heldLine[who];
+      if (h && t - h[2] > 150) heldLine[who] = null;
+      else if (h && t - quietSince[who] >= 5) say(who, h[0], h[1]);
+    }
     if (rT > 0) {
       rb.style.fontSize = bb.style.fontSize; place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
       if (--rT === 0 || (!rival && !binTalk)) { rb.style.opacity = 0; rT = 0; binTalk = false; }
@@ -1954,7 +1978,7 @@
 
   function startBreak(fromExtension) {
     if (!awake || seq) return;
-    kb.style.opacity = 0; kT = 0;
+    kb.style.opacity = 0; kT = 0; heldLine.kettle = null;
     run([
       { n: 16, pose: 'walk', from: 0, to: -50, start: () => { hasTool = false; say('bot', pickNew(['I definitely earned this.', "Don't mind if I do.", 'Tea first. Robots later.']), 24); } },
       { n: 8, pose: 'slift', dir: -1, end: () => { kHeld = true; } },
@@ -1968,7 +1992,7 @@
 
   function quickWake() {
     if (awake || wakeT > 0) return;
-    kb.style.opacity = 0; kT = 0; hintT = 0;
+    kb.style.opacity = 0; kT = 0; hintT = 0; heldLine.kettle = null;
     keySpin = 20; windSpeed = 1.1; wakeT = 20; wind = 3;
     say('bot', '*whirr* Eh? Right.', 20);
     post({ type: 'wound' });
@@ -1980,7 +2004,7 @@
   function windUp() {
     if (awake || wakeT > 0 || keySpin > 0) return;
     wind++;
-    kb.style.opacity = 0; kT = 0; hintT = 0;
+    kb.style.opacity = 0; kT = 0; hintT = 0; heldLine.kettle = null;
     if (wind >= windsNeeded) {
       keySpin = 24; windSpeed = 1.1; wakeT = 24; post({ type: 'wound' });
       return;
