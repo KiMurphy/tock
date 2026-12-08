@@ -252,7 +252,7 @@
     }
     if (rT > 0) {
       rb.style.fontSize = bb.style.fontSize;
-      if (angelTalk) place(rb, ANGEL_X + 5, Math.max(14, angelY() - 26), true); else place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
+      if (angelTalk) place(rb, AX + 5, Math.max(24, angelY() - 25), true); else place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
       if (--rT === 0 || (!rival && !binTalk && !(angelTalk && angel))) { rb.style.opacity = 0; rT = 0; binTalk = false; angelTalk = false; }
     }
   }
@@ -1126,52 +1126,70 @@
 
   // ---------- the main branch, descending ----------
   // Editing on main or master: once he's chalked it up, the main branch's robot comes down from the ceiling in a
-  // shaft of light, finished, gold, winged and haloed, makes its pronouncement, and goes back up.
+  // shaft of light onto the bench (yours shuffles along to make room): gold, winged, haloed. It makes its
+  // pronouncement, then the glory fades and it's just a robot he works on, until it lights up again and goes back up.
   let angel = null; // { at, ti }
-  const ANGEL = { down: 34, stay: 86, up: 32 }, ANGEL_X = 112, ANGEL_Y = 48;
+  const AX = 84, AY = 66; // its spot: the middle of the bench, where yours usually is
+  const AF = { land: 34, speak: 62, fade: 92, work: 104, edgy: 124, gripe: 196, glow: 214, up: 226, end: 258 };
+  const angelF = () => (angel ? t - angel.at : -1);
   function angelY() {
-    if (!angel) return -99;
-    const f = t - angel.at, ease = (k) => 1 - (1 - k) * (1 - k);
-    if (f < ANGEL.down) return Math.round(-6 + (ANGEL_Y + 6) * ease(f / ANGEL.down));
-    if (f < ANGEL.down + ANGEL.stay) return ANGEL_Y + Math.round(Math.sin((f - ANGEL.down) * 0.12) * 1.5);
-    const k = (f - ANGEL.down - ANGEL.stay) / ANGEL.up; return Math.round(ANGEL_Y - (ANGEL_Y + 8) * k * k);
+    const f = angelF(); if (f < 0) return -99;
+    if (f < AF.land) { const k = f / AF.land; return Math.round(-6 + (AY + 6) * (1 - (1 - k) * (1 - k))); }
+    if (f < AF.up) return AY;
+    const k = (f - AF.up) / (AF.end - AF.up); return Math.round(AY - (AY + 30) * k * k);
+  }
+  function angelGlory() { // 1 = in full glory (light, halo, wings, gold), 0 = just a robot
+    const f = angelF(); if (f < 0) return 0;
+    if (f < AF.fade) return 1;
+    if (f < AF.fade + 10) return 1 - (f - AF.fade) / 10;
+    if (f < AF.glow) return 0;
+    return Math.min(1, (f - AF.glow) / 10);
+  }
+  // how far your robot has shuffled along the bench to make room
+  function benchShift() {
+    const f = angelF(); if (f < 0) return 0;
+    const ease = (k) => Math.round(30 * (1 - (1 - k) * (1 - k)));
+    if (f < 10) return ease(f / 10);
+    if (f < AF.end - 4) return 30;
+    return ease(Math.max(0, (AF.end + 6 - f) / 10));
   }
   function drawAngel() {
     if (!angel) return;
-    const f = t - angel.at, total = ANGEL.down + ANGEL.stay + ANGEL.up;
-    if (f >= total) { angel = null; return; }
-    const ay = angelY(), cx = ANGEL_X + 5;
-    const a = f < 8 ? f / 8 : f > total - 10 ? (total - f) / 10 : 1; // the light fades in and out
-    // the shaft of light from the ceiling, and a glow round it
-    x.save();
-    x.globalAlpha = 0.16 * a; R(cx - 9, 0, 18, ay + 4, '#fff4c0');
-    x.globalAlpha = (0.22 + (f % 6 < 3 ? 0.04 : 0)) * a; R(cx - 5, 0, 10, ay + 2, '#fff4c0');
-    x.globalAlpha = 0.28 * a; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx, ay - 9, 13, 0, Math.PI * 2); x.fill();
-    x.restore();
-    // wings, flapping
-    const up = Math.floor(f / 5) % 2 === 0, wy = ay - 13 + (up ? -1 : 1);
-    [[-1, ANGEL_X - 1], [1, ANGEL_X + 11]].forEach(([d, wx]) => {
-      const rows = up ? [[0, 6], [1, 5], [2, 4], [3, 2]] : [[0, 3], [1, 5], [2, 6], [3, 4]];
-      rows.forEach(([r, w]) => { const x0 = d < 0 ? wx - w : wx; R(x0, wy + r, w, 1, '#ffffff'); });
-      R(d < 0 ? wx - 1 : wx, wy, 1, 4, '#d8dde6');
-    });
-    // the robot itself: finished, and gold
-    gilded(true, () => minibot(angel.ti, ANGEL_X, ay, 4, true, t));
-    // halo
-    const hy = ay - 24 + (f % 20 < 10 ? 0 : -1);
-    R(cx - 4, hy, 8, 1, '#f6c84c'); R(cx - 5, hy + 1, 1, 1, '#f6c84c'); R(cx + 4, hy + 1, 1, 1, '#f6c84c'); R(cx - 4, hy + 2, 8, 1, '#f6c84c');
-    // music, since the game is silent, and the odd sparkle
-    if (f < ANGEL.down + ANGEL.stay && f % 9 === 0) parts.push({ x: cx + rnd(-14, 10), y: ay - rnd(4, 20), dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, c: pick(['#f6c84c', '#fff4c0']), note: 1 });
-    if (f % 4 === 0) parts.push({ x: cx + rnd(-8, 8), y: ay - rnd(0, 22), dx: 0, dy: rnd(-0.3, 0.1), l: 6, c: '#ffffff' });
-    // its words, and his
-    if (f === ANGEL.down + 4) { angelTalk = true; rivalSay('Look on my works, ye Mighty, and despair!'); }
-    if (f === ANGEL.down + 50 && awake && !seq && Math.random() < 0.7) say('bot', pickNew(['...Show-off.', 'Must be nice.', "We can't all be main."]), 26);
+    const f = angelF();
+    if (f >= AF.end + 8) { angel = null; return; }
+    if (f >= AF.end) return; // gone up; your robot finishing its shuffle back
+    const ay = angelY(), cx = AX + 5, g = angelGlory();
+    if (g > 0) { // the shaft of light from the ceiling, and a glow round it
+      x.save();
+      x.globalAlpha = 0.16 * g; R(cx - 9, 0, 18, ay + 2, '#fff4c0');
+      x.globalAlpha = (0.2 + (f % 6 < 3 ? 0.04 : 0)) * g; R(cx - 5, 0, 10, ay, '#fff4c0');
+      x.globalAlpha = 0.26 * g; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx, ay - 9, 13, 0, Math.PI * 2); x.fill();
+      x.restore();
+    }
+    if (g > 0.4) { // wings, flapping (folded once it's landed)
+      const flying = f < AF.land || f >= AF.up, up = flying && Math.floor(f / 5) % 2 === 0, wy = ay - 13 + (up ? -1 : 1);
+      [[-1, AX - 1], [1, AX + 11]].forEach(([d, wx]) => {
+        const rows = !flying ? [[0, 3], [1, 3], [2, 2], [3, 1]] : up ? [[0, 6], [1, 5], [2, 4], [3, 2]] : [[0, 3], [1, 5], [2, 6], [3, 4]];
+        rows.forEach(([r, w]) => R(d < 0 ? wx - w : wx, wy + r, w, 1, '#ffffff'));
+        R(d < 0 ? wx - 1 : wx, wy, 1, 4, '#d8dde6');
+      });
+    }
+    gilded(g > 0.5, () => minibot(angel.ti, AX, ay, 4, true, t));
+    if (g > 0.4) { const hy = ay - 24 + (f % 20 < 10 ? 0 : -1); R(cx - 4, hy, 8, 1, '#f6c84c'); R(cx - 5, hy + 1, 1, 1, '#f6c84c'); R(cx + 4, hy + 1, 1, 1, '#f6c84c'); R(cx - 4, hy + 2, 8, 1, '#f6c84c'); }
+    if (g > 0.9 && f % 9 === 0) parts.push({ x: cx + rnd(-14, 10), y: ay - rnd(4, 20), dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, c: pick(['#f6c84c', '#fff4c0']), note: 1 });
+    if (g > 0.5 && f % 4 === 0) parts.push({ x: cx + rnd(-8, 8), y: ay - rnd(0, 22), dx: 0, dy: rnd(-0.3, 0.1), l: 6, c: '#ffffff' });
+    // what's said, and what he does
+    if (f === AF.land + 4) say('kettle', "It's so beautiful.", 28);
+    if (f === AF.speak) { angelTalk = true; rivalSay('Look on my works, ye Mighty, and despair!'); }
+    if (f === AF.work && awake && !seq) run([{ n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 20, pose: 'inspect' }]);
+    if (f === AF.edgy) { angelTalk = true; rivalSay('Branching is for losers.'); setTimeout(() => { if (angel) say('kettle', 'Wow. So edgy.', 24); }, 2400); }
+    if (f === AF.gripe && awake && Math.random() < 0.6) say('bot', "We can't all be main.", 26);
   }
   function startAngel() {
     if (angel || !awake) return;
-    angel = { at: t, ti: build ? build.type : 1 };
+    angel = { at: t, ti: build && build.type === 2 ? 3 : 2 }; // never the same kind as yours, so they're told apart once the glow's gone
     say('kettle', '*angelic music plays*', 30);
-    if (!seq && !react) run([{ n: 12, pose: 'freeze' }, { n: 60, pose: 'glance' }]);
+    if (!seq && !react) run([{ n: 12, pose: 'freeze' }, { n: 40, pose: 'idle' }]);
   }
 
   // ---------- parcels (installs) ----------
@@ -1242,14 +1260,15 @@
       }
       x.save();
       if (left) { x.translate(px + 5, 0); x.scale(-1, 1); x.translate(-(px + 5), 0); }
-      x.translate(px - 84, -hop);
+      const shove = benchShift(); // shuffled along the bench while main has the middle
+      x.translate(px - 84 + shove, -hop);
       if (bumpT > 0) { const [bx, by2] = bumpAt(); x.translate(bx, by2); }
       if (orbAt >= 0 && t - orbAt < ORB) x.translate(t % 3 === 0 ? 1 : 0, -Math.round(orbLift())); // lifted in the orb, trembling
       if (!moving && testing && awake && !broken && !mini) x.translate(t % 4 < 2 ? 0 : 1, t % 6 === 0 ? -1 : 0); // too unfinished to pace: it rattles
       if (fizzT > 0) { x.translate(t % 2 ? 1 : -1, 0); fizzT--; } // overheating: shaking harder and harder
       if (moving) gilded(build.gold, () => minibot(build.type, 84, 66, stageOf(), true, t));
       else hotMini(84 + (pose === 'sweep' && seq && !(rival && rival.binAt !== undefined) ? Math.round((seq.f / 14) * 30) : 0), 66, benchHeat); // (sweeping the incoming one away leaves yours be)
-      botAt = [px, 66 - hop]; // on the bench (pacing about, during tests)
+      botAt = [px + shove, 66 - hop]; // on the bench (pacing about, during tests)
       if (fizzT > 0) { // glowing red hot, sparks and smoke
         x.globalAlpha = 0.25 + (16 - fizzT) * 0.03; R(82, botTop() - 2, 15, 70 - botTop(), '#ff4a2a'); x.globalAlpha = 1;
         if (t % 2 === 0) parts.push({ x: 84 + rnd(0, 12), y: botTop() + rnd(0, 4), dx: rnd(-1.2, 1.2), dy: rnd(-1.8, -0.5), l: 5, c: pick(['#f6c84c', '#ffffff', '#ff7a3a']) });
@@ -1531,7 +1550,7 @@
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
-      if (rival) { /* a conflict on the bench: no daydreams, the two robots have the floor */ }
+      if (rival || angel) { /* a conflict on the bench, or main visiting: no daydreams, he's busy */ }
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
@@ -1646,11 +1665,11 @@
     t++;
     tick();
     room();
-    drawAngel();
     toolShown = false;
     bot();
     furnaceFront();
     bench();
+    drawAngel();
     if (inZone()) zoneCloud();
     // hands busy with something else? the tool rests on the bench beside him rather than vanishing
     else if (awake && hasTool && !toolShown && !mini) {

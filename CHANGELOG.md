@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.13
+
+- Main's robot now lands on the bench (yours shuffles along to make room). Once it's said its piece the glory fades, it's just a robot, and he works on it a while before it lights up again and goes back up. The kettle thinks it's beautiful, and then that it's a bit edgy.
+
 ## 0.5.12
 
 - Editing on main or master: once he's chalked it up, the main branch descends from the ceiling in a shaft of light (gold, winged, haloed, to angelic music) and says a few words before going back up.
