@@ -23,7 +23,7 @@ const expect = {
   recall: ['done list (newest first, max 5): A-6,A-5,A-4,A-3,A-2', 'event: recall prog 0.8 | current A-4 | done now A-6,A-5,A-3,A-2'],
   settings: ['New ticket 4750: Bug', 'New ticket 4800: User Story', 'Edited 4521: now Bug', 'about 5h of work (L)'],
   tests: ['"npm test" started: nervous waiting', '"npm test" failed (exit 1)', '"npm test" passed'],
-  place: ['pick: Leeds (England, United Kingdom) | Leeds (Alabama, United States)', "now in Leeds. He'll keep the Scots to himself.", 'saved: 53.7965 -1.5478', 'second start asks: nothing', "now in Inverness. He'll speak Scots, being local.", 'Try a bigger place nearby? | unchanged 57.4791', "warn: Couldn't look that up", 'already set by hand, asks: nothing', 'now in New York. He\'ll keep the Scots to himself. | 40.7143 -74.006', 'How should he talk? | dialogue plain'],
+  place: ['pick: Leeds (England, United Kingdom) | Leeds (Alabama, United States)', "now in Leeds. He'll keep the Scots to himself.", 'saved: 53.7965 -1.5478', 'second start asks: nothing', "now in Inverness. He'll speak Scots, being local.", 'How should he talk? | unchanged 57.4791', "warn: Couldn't look that up", 'already set by hand, asks: nothing', 'now in New York. He\'ll keep the Scots to himself. | 40.7143 -74.006', 'How should he talk? | dialogue plain'],
   rename: ['Glasgow, old workshop.dialogue plain: plain', 'then tock.dialogue scottish: Scottish'],
   voice: ['Glasgow: Scottish', 'London: plain', 'London, set to scottish: Scottish', 'Glasgow, set to plain: plain'],
   whose: ['which you\'ve been working on): the robot blows up', 'which you haven\'t touched and were already failing: not yours', 'newly failing: tests/test_tariffs.py', "couldn't tell which tests failed"],
