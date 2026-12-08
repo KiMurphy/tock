@@ -47,6 +47,7 @@
   // saved state, so reloading the window doesn't wipe it.
   const saved = (vscode.getState && vscode.getState()) || {};
   const recent = new Map(Object.entries(saved.recent || {}));
+  const THINK_MUTTERS = ['<insert thinking noises here>', 'My cogs are turning...', '...thinking, planning, definitely not procrastinating...'];
   const pickNew = (a, key) => {
     const k = key || a.join('|'), was = recent.get(k) || [];
     const keep = Math.max(1, Math.floor(a.length / 2));
@@ -1452,9 +1453,7 @@
           { n: 34, pose: 'glance', start: () => say('bot', '...It works better written down.', 30) },
         ]);
         else if (what === 'mutter' && !opener && Math.random() < 0.3) run([{ n: 30, pose: 'glance', start: () => say('bot', "If anyone asks, I'm delivering value.", 30) }]); // said shiftily
-        else if (what === 'mutter') say('bot', opener
-          ? pickNew(['<insert thinking noises here>', 'My cogs are turning...', '...thinking, planning, definitely not procrastinating...'])
-          : pickNew(['...thinking, planning, definitely not procrastinating...', '<insert thinking noises here>', 'My cogs are turning...']), 32);
+        else if (what === 'mutter') say('bot', pickNew(THINK_MUTTERS, 'thinkline'), 32);
         else say('kettle', opener ? 'Any minute now...' : pickNew(['Any minute now...', 'Penny for your thoughts?']), 28);
       }
       else if (building() && testing) {

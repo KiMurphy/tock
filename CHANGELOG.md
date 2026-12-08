@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7
+
+- His thinking mutters share one memory, so the line he opens a thinking spell with doesn't come straight back a minute later.
+
 ## 0.5.6
 
 - He doesn't repeat himself so soon. Each set of lines and thinking-time antics remembers what came up lately, so nothing comes round again until about half the others have had a turn. This survives reloading the window.

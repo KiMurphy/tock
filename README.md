@@ -21,7 +21,7 @@ He doesn't score you, track you or tell you to be more productive. He's company.
 |---|---|
 | ![Two robots on the bench, one saying "I'm what develop wants."](https://raw.githubusercontent.com/KiMurphy/tock/main/images/conflict.png) | ![The robot in pieces with smoke rising, Tock throwing his hands up: "Och!"](https://raw.githubusercontent.com/KiMurphy/tock/main/images/tests-fail.png) |
 | **Merge conflicts:** your robot and the incoming version, arguing until you sort it | **Failing tests:** kaboom. He'll have it back together in no time |
-| ![Tock with a brass cog turning on his antenna: "Putting the cog in cogitating..."](https://raw.githubusercontent.com/KiMurphy/tock/main/images/thinking.png) | ![Snow falling outside the workshop window](https://raw.githubusercontent.com/KiMurphy/tock/main/images/snow.png) |
+| ![Tock with a brass cog turning on his antenna: "...thinking, planning, definitely not procrastinating..."](https://raw.githubusercontent.com/KiMurphy/tock/main/images/thinking.png) | ![Snow falling outside the workshop window](https://raw.githubusercontent.com/KiMurphy/tock/main/images/snow.png) |
 | **Thinking:** the cog turns, and his mind wanders | **Your weather:** the real weather and daylight where you are, in his window |
 
 ## Getting started
