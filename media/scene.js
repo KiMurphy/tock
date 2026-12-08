@@ -973,7 +973,10 @@
     if (pose === 'content') L = [[64, 44], [66, 52], [78, 52]];
     if (pose === 'pin') L = [[64, 44], [48, 38], [32, 47]];
     if (pose === 'oiled') { L = [[64, 44], [60, 54], [64, 60]]; Rr = [[96, 44], [100, 54], [96, 60]]; }
-    if (pose === 'flex') { L = [[64, 44], [51, 43], [53, 31]]; Rr = [[96, 44], [109, 43], [107, 31]]; } // double biceps
+    if (pose === 'flex') { // arms straight out, then up into a double biceps
+      if (f < 6) { L = [[64, 44], [52, 44], [42, 44]]; Rr = [[96, 44], [108, 44], [118, 44]]; }
+      else { L = [[64, 44], [51, 44], [52, 31]]; Rr = [[96, 44], [109, 44], [108, 31]]; }
+    }
     if (pose === 'yawn' || pose === 'stretch') { L = [[64, 44], [54, 32], [52, 20]]; Rr = [[96, 44], [106, 32], [108, 20]]; }
     if (pose === 'oil') { L = [[64, 44], [54, 36], [50, 28]]; Rr = [[96, 44], [92, 58], [76, 58]]; }
     if (pose === 'oilswap') { L = [[64, 44], [68, 56], [78, 60]]; Rr = [[96, 44], [92, 56], [82, 60]]; }
@@ -1068,13 +1071,16 @@
       x.restore();
     }
     limb(L); limb(Rr);
-    if (pose === 'flex') { // robot biceps: they pop up in two clicks, with a wee shine
-      const ff = Math.min(f, 24), r = ff < 6 ? 0 : ff < 10 ? 2 : 3 + (f % 12 < 6 ? 0 : 1);
-      if (r) [[57, 40], [103, 40]].forEach(([bx, by]) => {
-        x.fillStyle = K; x.beginPath(); x.arc(bx, by, r + 1, 0, Math.PI * 2); x.fill();
-        x.fillStyle = BR; x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2); x.fill();
-        R(bx - 1, by - r + 1, 1, 1, '#fff4c0');
-        if (r >= 3 && f % 12 < 2) { R(bx - r - 3, by - r - 1, 1, 2, '#fff4c0'); R(bx + r + 2, by - r - 1, 1, 2, '#fff4c0'); }
+    if (pose === 'flex' && f >= 6) { // robot biceps: a half-dome rising out of the top of each upper arm, by the shoulder
+      const r = f < 8 ? 2 : f < 10 ? 3 : f < 12 ? 4 : f % 14 < 7 ? 5 : 4, top = 41; // pops up, then flexes in and out a touch
+      [60, 100].forEach((cx) => {
+        for (let dy = 0; dy <= r; dy++) { // fill row by row, flush with the arm (row 0 sits over the arm's outline)
+          const w = Math.round(Math.sqrt(r * r - dy * dy));
+          R(cx - w, top - dy, w * 2 + 1, 1, BR);
+          if (dy > 0) { R(cx - w - 1, top - dy, 1, 1, K); R(cx + w + 1, top - dy, 1, 1, K); } // the curve's outline
+        }
+        R(cx - 1, top - r - 1, 3, 1, K); // the cap
+        R(cx - 1, top - r + 1, 1, 1, '#fff4c0'); // shine
       });
     }
     const [hx, hy] = Rr[2];

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5
+
+- Better biceps: arms out straight, then up, and the muscles swell out of his upper arms.
+
 ## 1.1.4
 
 - A new way of getting back to work: "Tock the wind-up tinkerer is on the case!", biceps and all. The kettle has a view.
