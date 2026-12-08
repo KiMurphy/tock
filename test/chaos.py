@@ -62,6 +62,9 @@ def run_once(browser, seed, actions):
         last_seq[0] = s['seq']
         react_since = (react_since if react_since is not None else t) if s['react'] else None
         taking_since = (taking_since if taking_since is not None else t) if s['pendingTake'] and not s['build'] else None
+        if (s.get('rival') or s.get('orb')) and not any(x in ('conflict',) for x in done_log):
+            problems.append(f'seed {seed}: an incoming robot or merge orb with no merge conflict (after {label}; state {s})')
+            return False
         idle_away = s['awake'] and not s['seq'] and not s['react'] and s['ox'] != 0 and s['pose'] not in ('window',)
         loose_since = (loose_since if loose_since is not None else t) if idle_away else None
         for since, what in ((seq_since, 'stuck in one sequence'), (react_since, 'stuck in one reaction'),

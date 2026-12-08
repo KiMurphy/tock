@@ -398,7 +398,7 @@
   // ---------- merge conflicts: an incoming robot, same model, other branch ----------
   // While git has conflicted files, a second robot (the incoming change) sits on the bench beside yours and the two bicker.
   // Resolved: he squashes them into one, stitched down the middle. Merge abandoned: the incoming one huffs off out the door.
-  let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0, orbAt = -1;
+  let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0, orbAt = -1e9; // (long ago: no orb)
   // stitches and the half-and-half colours heal: full for 30 seconds, then fading out over the next minute
   const healed = () => (t >= stitchedUntil ? 0 : Math.min(1, (stitchedUntil - t) / 600));
   const ORB = 46; // frames: rise and gather (0-28), flare (28-34), split apart (34-46)
