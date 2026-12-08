@@ -14,7 +14,7 @@ Drag the panel taller if he looks small. The scene scales to fit.
 
 ## Each day
 
-He starts the day asleep, slumped over the bench, and sometimes talks in his sleep. Click the key on his back to wind him up. When you're done, press **Clock off** in the bar: he hangs up his tool, has a big stretch and a yawn, and winds down for the night. After the end of core hours he says it's nearly time to go; stay too late and the kettle starts nagging.
+He starts the day asleep, slumped over the bench, and sometimes talks in his sleep. Click the key on his back to wind him up, or just start working and he'll wake up on his own. When you're done, press **Clock off** in the bar: he hangs up his tool, has a big stretch and a yawn, and winds down for the night. After the end of core hours he says it's nearly time to go; stay too late and the kettle starts nagging.
 
 The first time he runs, he asks where you are: pick your town or city and the weather in his window, the daylight and his voice follow it (Scots in Scotland, plainer elsewhere), or keep Glasgow. **Tock: Set your location…** in the Command Palette changes it later.
 

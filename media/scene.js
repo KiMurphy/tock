@@ -83,7 +83,7 @@
   let workF = 0, rampMul = 1, nextWipe = 0; // how long he's been hard at it, for the ramp-up
   // How chatty he is when nobody's prompted him (the "Chattiness" setting): gaps between remarks are this many times as long.
   const TALK = { quiet: 2, normal: 1, chatty: 0.5 };
-  let talkMul = 1, typingNudged = false, offClock = false;
+  let talkMul = 1;
   const gap = (a, b) => Math.floor((rnd(a, b) * talkMul) / rampMul);
   const ramp = () => (t < calmUntil ? 0 : workF > 1500 ? 2 : workF > 600 ? 1 : 0); // 0 one tool, 1 two tools, 2 oily sweat
   let coreEnd = 16 * 60, lateAfter = 17 * 60 + 30, nearlyDay = '', lateDay = '', nextLate = 0;
@@ -1964,7 +1964,6 @@
         if (!awake) nextDream = t + Math.floor(rnd(50, 300) / rampMul);
         if (m.scots !== undefined) scots = !!m.scots;
         if (m.talk) talkMul = TALK[m.talk] || 1;
-        offClock = !!m.clockedOff;
         if (m.textSize && m.textSize !== textSize) { textSize = m.textSize; fit(); }
         windsNeeded = pick([1, 2, 2, 3]); hintT = m.clockedOff ? 0 : seen ? 30 : 200; // no good morning after you've clocked off
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
@@ -1976,10 +1975,7 @@
         dk = daylight(nowMs()); phase = dayPhase(nowMs());
         break;
       case 'activity': if (act === 0 && m.level >= 1 && t - thinkSince > 1800) backToWork(false); // after three minutes or more of thinking
-        if (!awake && !offClock && !typingNudged && m.level >= 1) { // you've started work and he's still asleep: once, the kettle says so
-          typingNudged = true;
-          setTimeout(() => { if (!awake && wind === 0 && act >= 1) say('kettle', pickNew(["Someone's started work. Wind him up?", "You're working and he's snoring. Give his key a turn."]), 40); }, 15000);
-        }
+        if (!awake && !wakeT && m.level >= 1) quickWake(); // you've started work: he wakes up (or you can wind him first, as a ritual)
         if (m.level === 0 && act !== 0) thinkSince = t;
         if (m.level === 0 && act !== 0) { nextDaydream = t + Math.floor(rnd(150, 250) / rampMul); firstThink = true; } act = m.level; away = !!m.away; heat = m.heat || 0; break; // first wander about a minute into thinking
       case 'progress': if (build) build.prog = m.prog; break;

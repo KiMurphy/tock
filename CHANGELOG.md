@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A **Chattiness** setting (quiet, normal, chatty) for how often he talks, daydreams and sleep-talks unprompted. New users get the chatty version for their first day.
-- If you start typing while he's still asleep, the kettle suggests winding him up (once).
+- Starting work wakes him up, so winding his key is a morning ritual you can do rather than one you have to.
 - Merge conflicts: usually git's merge happens in a glowing orb on the bench and comes out as two robots (now and then, the incoming one just wanders in). They argue and butt heads until you resolve it (squashed into one, half in each colour and stitched down the middle, which heals over a minute or so) or abandon the merge (it walks out, or gets swept into the bin if it's too unfinished to walk). He hates conflict.
 - Merges and pulls no longer count as your commits.
 - No 'broken' reactions to conflict markers while a merge is in progress.
