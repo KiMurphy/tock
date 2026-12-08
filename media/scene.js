@@ -2229,7 +2229,7 @@
     post({ type: 'wound' });
   }
 
-  const MUMBLES = ['*snrk*', 'Five more minutes…', 'Mmmf.', 'Just resting my eyes.', '*whirr*… no.', 'Is it morning already?'];
+  const MUMBLES = ['*snrk*', 'Five more minutes…', 'Mmmf.', 'Just resting my eyes.', '*whirr*… no.', 'Is it morning already?', 'Are you winding me up?'];
   const NUDGES = ['Give it another turn.', "He's a heavy sleeper, that one.", 'Go on, once more.', 'Nearly there.', 'Wind-up merchant.'];
   const MORNINGS = ['Right then.', 'Morning.', 'Aye, aye.', 'Up and at it.', 'Where was I?'];
   function windUp() {

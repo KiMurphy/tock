@@ -2,7 +2,7 @@
 
 ## 1.1.3
 
-- His mumbles while you wind him up don't repeat so soon, and he has a word to say about being called a wind-up merchant.
+- His mumbles while you wind him up don't repeat so soon (and one asks if you're winding him up), and he has a word to say about being called a wind-up merchant.
 
 ## 1.1.2
 
