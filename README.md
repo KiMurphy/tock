@@ -2,31 +2,48 @@
 
 ![Tock at his bench: a ticket goes up on the board, he builds its robot while you work, stops to think with his cog turning, then sends the finished robot out the door and does a wee dance](https://raw.githubusercontent.com/KiMurphy/tock/main/images/tock.gif)
 
-Tock: a wind-up tinkerer who works when you do. He lives in your VS Code bottom panel. He builds small robots while you work, and sends them out the door when you finish a ticket.
+**A wind-up tinkerer who works when you do.**
 
-## Install (sideload)
+Tock lives in a wee pixel-art workshop in your VS Code panel. Start a ticket and he chalks it up on the board and starts building it a robot. As you code, commit, run tests and merge, he reacts. Finish the ticket and the robot walks out the door to join the others outside.
 
-1. In VS Code, open the Extensions view.
-2. Click the `...` menu at the top, choose **Install from VSIX...**, and pick the `.vsix` file.
-3. Open the bottom panel (Ctrl+J / Cmd+J) and click the **Tock** tab.
+He doesn't score you, track you or tell you to be more productive. He's company.
 
-Drag the panel taller if he looks small. The scene scales to fit.
+## Why have a robot in your panel?
 
-## Each day
+- **Long tickets feel like progress.** The robot comes together piece by piece as you work, so a three-day story has something to show for day one.
+- **The small wins get a moment.** A commit gets a stamp and a proud look. Green tests get a cheer.
+- **The annoying bits get a laugh.** Failing tests blow the robot up (he patches it together when he thinks nobody's looking). A merge conflict leaves two robots on the bench, arguing.
+- **He keeps half an eye on you.** After a long stretch the kettle starts steaming and offers a cuppa. Work late and it has opinions.
 
-He starts the day asleep, slumped over the bench, and sometimes talks in his sleep. Click the key on his back to wind him up, or just start working and he'll wake up on his own. When you're done, press **Clock off** in the bar: he hangs up his tool, has a big stretch and a yawn, and winds down for the night. After the end of core hours he says it's nearly time to go; stay too late and the kettle starts nagging.
+## A few of his moments
 
-The first time he runs, he asks where you are: pick your town or city and the weather in his window, the daylight and his voice follow it (Scots in Scotland, plainer elsewhere), or keep Glasgow. **Tock: Set your location…** in the Command Palette changes it later.
+| | |
+|---|---|
+| ![Two robots on the bench, one saying "I'm what develop wants."](https://raw.githubusercontent.com/KiMurphy/tock/main/images/conflict.png) | ![The robot in pieces with smoke rising, Tock throwing his hands up: "Och!"](https://raw.githubusercontent.com/KiMurphy/tock/main/images/tests-fail.png) |
+| **Merge conflicts:** your robot and the incoming version, arguing until you sort it | **Failing tests:** kaboom. He'll have it back together in no time |
+| ![Tock with a brass cog turning on his antenna: "Putting the cog in cogitating..."](https://raw.githubusercontent.com/KiMurphy/tock/main/images/thinking.png) | ![Snow falling outside the workshop window](https://raw.githubusercontent.com/KiMurphy/tock/main/images/snow.png) |
+| **Thinking:** the cog turns, and his mind wanders | **Your weather:** the real weather and daylight where you are, in his window |
 
-The light follows the real day: sunrise and sunset for your location and the date, so winter afternoons get dark and the lamp comes on.
+## Getting started
 
-## Tickets
+1. Install Tock.
+2. Open the bottom panel (`Ctrl+J`, or `Cmd+J` on a Mac) and click the **Tock** tab. Drag the panel taller if he looks small.
+3. Tell him where you are when he asks, for the weather in his window.
+4. Start working. Type a ticket ID into the bar under the workshop, or check out a branch with one in its name (like `feat/ABC-123-new-meter`) and he picks it up himself.
 
-Use the bar under the scene: type your ticket ID, pick the kind of job (Story, Bug, Subtask, Spike or Chore: each builds a different robot), optionally the story points, and press **Start**. How fast the robot comes together depends on three things, each scaled to the size of the job: time spent working (a bug is quicker than a story), commits (each moves it on by its share), and files changed (each new file you or an agent change on the ticket moves it on by its share, so a one-point bug is nearly built after a file or two). Story points, if you give them, set all three. He walks to the blackboard, picks up the chalk and writes the ID up, then starts building. It stays on the bench whatever branch you're on.
+He starts each day asleep at the bench. Start working and he wakes up, or wind the key on his back if you like a morning ritual. Press **Clock off** in the bar at the end of the day and he winds down for the night.
 
-Press **Done** when the ticket's finished: he winds the robot's key, it celebrates and heads out the door, and he has a dance (a story gets a disco). The **Working on** dropdown lets you switch between tickets exactly as you left them (the others wait in the crate by the furnace), and **New robot…** starts another. Your last five finished tickets are listed under **Done**: pick one to reopen it, and that robot comes back in through the door. **Edit** corrects the current ticket's kind of job or points.
+## Fits how you work
 
-If a branch name contains an ID in the common letters-dash-numbers shape (for example `feat/ABC-123-meters`), checking it out starts or resumes that ticket automatically: `feat/` makes a story, `fix/` a bug, `chore/` a chore, `spike/` a spike. A branch without an ID leaves the bench alone, unless you started a ticket from the bar while on it: then the two are paired and checking that branch out brings the ticket back.
+- **Tickets from your branch names**, Jira-style by default. Azure DevOps numbers, t-shirt sizes and your own ticket types are a few settings away (see below).
+- **Tests from wherever you run them**, in the terminal or as a task. He only blows up over failures in code you've touched; someone else's broken test gets a shrug.
+- **Git from anywhere:** commits, pushes, merges and conflicts, whether from VS Code, the terminal or another tool.
+- **AI agents:** when lots of files change that you weren't typing in, his antenna picks up the signal and he gets to work. (The kettle suspects you just applied a stash.)
+- **Quiet or chatty:** if he talks too much, or not enough, there's a setting.
+
+Everything stays on your machine apart from the weather (more under Privacy below).
+
+---
 
 ## What he reacts to
 
@@ -51,6 +68,14 @@ If a branch name contains an ID in the common letters-dash-numbers shape (for ex
 Errors only count if they're new since you started editing that file and sit on or next to a line you changed, so old problems in a file don't set him off. Type-checker complaints (TypeScript type errors, Pylance/Pyright/mypy type rules) are ignored unless you turn off **Ignore Type Errors** in settings.
 
 Click him for a wee dance.
+
+### Tickets in detail
+
+Use the bar under the scene: type your ticket ID, pick the kind of job (Story, Bug, Subtask, Spike or Chore: each builds a different robot), optionally the story points, and press **Start**. How fast the robot comes together depends on three things, each scaled to the size of the job: time spent working (a bug is quicker than a story), commits (each moves it on by its share), and files changed (each new file you or an agent change on the ticket moves it on by its share, so a one-point bug is nearly built after a file or two). Story points, if you give them, set all three. He walks to the blackboard, picks up the chalk and writes the ID up, then starts building. It stays on the bench whatever branch you're on.
+
+Press **Done** when the ticket's finished: he winds the robot's key, it celebrates and heads out the door, and he has a dance (a story gets a disco). The **Working on** dropdown lets you switch between tickets exactly as you left them (the others wait in the crate by the furnace), and **New robot…** starts another. Your last five finished tickets are listed under **Done**: pick one to reopen it, and that robot comes back in through the door. **Edit** corrects the current ticket's kind of job or points.
+
+If a branch name contains an ID in the common letters-dash-numbers shape (for example `feat/ABC-123-meters`), checking it out starts or resumes that ticket automatically: `feat/` makes a story, `fix/` a bug, `chore/` a chore, `spike/` a spike. A branch without an ID leaves the bench alone, unless you started a ticket from the bar while on it: then the two are paired and checking that branch out brings the ticket back.
 
 ## Seeing what he noticed
 
@@ -90,11 +115,13 @@ Everything stays on your machine. He watches edits, errors, git, the terminal ou
 
 - Terminal test results need VS Code's shell integration, which is on by default for bash, zsh, PowerShell and fish.
 - Weather comes from open-meteo.com. If your network blocks it, he assumes rain and works out sunset from your latitude.
+- The type-error filter knows TypeScript/JavaScript and Python's type checkers. In other languages every new error on your lines counts.
 
 ## Credits
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
-- The type-error filter knows TypeScript/JavaScript and Python's type checkers. In other languages every new error on your lines counts.
+Made by Ki Murphy, in Glasgow. Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
+
+Found a bug, or got an idea for him? [Open an issue](https://github.com/KiMurphy/tock/issues).
 
 ## How it's built
 

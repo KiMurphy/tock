@@ -434,7 +434,7 @@
     if (rival.squashAt) dx -= Math.round(Math.min(1, (t - rival.squashAt) / 14) * (RIVAL_X - 84));
     const cx = RIVAL_X + 5 + dx;
     x.save(); x.translate(cx, 0); x.scale(-1, 1); x.translate(-cx, 0); // facing yours
-    repaint(incomingPx, () => minibot(rival.t, RIVAL_X + dx, 66 + dy, rival.stage, false, t));
+    repaint(incomingPx, () => minibot(rival.t, RIVAL_X + dx, 66 + dy, build ? stageOf() : rival.stage, false, t)); // keeps pace with yours as you work
     x.restore();
     if (bumpT === 12) { for (let i = 0; i < 6; i++) parts.push({ x: 93, y: botTop() + 2, dx: rnd(-1, 1), dy: rnd(-1.2, -0.3), l: 10, c: pick(['#fff4c0', '#f6c84c']) }); }
     if (bumpT > 0) bumpT--;
@@ -463,7 +463,7 @@
     run([
       walkedIn
         ? { n: 26, pose: 'freeze', start: () => { say('bot', 'Wait. Where did you come from?', 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', "Which one's the evil twin?", 26), 1800); } }
-        : { n: 16, pose: 'freeze', start: () => say('bot', 'There are two of them!', 22) }, // out of the orb: say what happened, plainly
+        : { n: 26, pose: 'freeze', start: () => say('bot', 'There are two of them!', 26) }, // out of the orb: say what happened, plainly
       ...(!walkedIn && Math.random() < 0.4 ? [{ n: 30, pose: 'droop', start: () => { say('bot', 'Oh FFS!', 14); setTimeout(() => say('kettle', 'Fix Forsaken Syntax?', 24), 1300); } }] : []),
       { n: 64, pose: 'anxious', start: () => bicker() },
       { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
@@ -1291,7 +1291,7 @@
     if (react) { react.f++; if (react.f >= react.n) react = null; }
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
-      nextDream = t + gap(1200, 3000); // every 2 to 5 minutes (1 to 2½ chatty, 4 to 10 quiet)
+      nextDream = t + gap(1200, 2400); // every 2 to 4 minutes (1 to 2 chatty, 4 to 8 quiet)
       const line = pickNew(['Zzz... robots building robots... is this RSI?...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring yet...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
       say('bot', line, 34);
       if (line.includes('kill all') && Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', "He doesn't mean it.", 26); }, 3000);
@@ -1634,7 +1634,7 @@
         if (!awake) { rival = null; return; } // gone by the time he wakes
         if (!pendingEvents.some((q) => q.name === 'conflictAborted')) pendingEvents.push({ name: 'conflictAborted' }); return;
       }
-      if (rival.stage < 3) { // too unfinished to walk: swept off the end of the bench into the bin, where it sulks
+      if ((build ? stageOf() : rival.stage) < 3) { // too unfinished to walk: swept off the end of the bench into the bin, where it sulks
         run([
           { n: 14, pose: 'sweep', start: () => { rival.binAt = t; } },
           { n: 6, pose: 'idle', start: () => { binBits = Math.min(3, binBits + 1); say('bot', '*clank*', 8); } },
@@ -1645,7 +1645,7 @@
       }
       rivalSay(pickNew(["Fine. I know when I'm not wanted.", 'Your loss.']));
       run([{ n: 24, pose: 'glance' }, { n: 16, pose: 'idle', start: () => {
-        mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true, stage: rival.stage }; rival = null; rb.style.opacity = 0; rT = 0;
+        mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true, stage: build ? stageOf() : rival.stage }; rival = null; rb.style.opacity = 0; rT = 0;
         setTimeout(() => say('bot', pickNew(['Phew.', 'Where were we?']), 20), 1500);
       } }]);
     },
@@ -2009,7 +2009,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: !!rival, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
+  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.
     const holder = wrap.parentElement || document.body;
