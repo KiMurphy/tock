@@ -359,7 +359,9 @@
     if (!build || broken) return;
     if (t < goldUntil) { const gy = botTop() - 57; [[85, 61, 2], [87, 60, 1], [88, 59, 2], [90, 58, 1], [91, 59, 1]].forEach(([a, b, w]) => R(a, b + gy, w, 1, '#eef2f5')); R(86, 62 + gy, 1, 2, '#eef2f5'); R(91, 60 + gy, 1, Math.min(3, 6 - gy), '#eef2f5'); } // dribbles of glue
     if (t < stitchedUntil) { // merged: stitched down the middle where the two halves joined
+      x.globalAlpha = healed();
       for (let y = botTop() + 1; y < 65; y++) { R(89, y, 1, 1, '#2b2233'); if ((y - botTop()) % 3 === 1) R(88, y, 3, 1, '#e8d8a8'); }
+      x.globalAlpha = 1;
     }
     if (t < tapedUntil) { R(85, 58, 8, 2, '#e8d8a8'); R(88, 55, 2, 8, '#e8d8a8'); R(85, 58, 1, 2, '#c8b888'); }
     if (t < shineUntil) { // just gold-plated: twinkles that come and go on it
@@ -393,6 +395,8 @@
   // While git has conflicted files, a second robot (the incoming change) sits on the bench beside yours and the two bicker.
   // Resolved: he squashes them into one, stitched down the middle. Merge abandoned: the incoming one huffs off out the door.
   let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0, orbAt = -1;
+  // stitches and the half-and-half colours heal: full for 30 seconds, then fading out over the next minute
+  const healed = () => (t >= stitchedUntil ? 0 : Math.min(1, (stitchedUntil - t) / 600));
   const ORB = 46; // frames: rise and gather (0-28), flare (28-34), split apart (34-46)
   const RIVAL_X = 100; // room for the widest robot (15px) beside yours
   function bumpAt() { // a jump, a lean in, the clash, and bouncing apart: the bench robot's offset (the rival mirrors it)
@@ -482,7 +486,7 @@
     else {
       gilded(build.gold, () => minibot(build.type, px, by, stageOf(), false, t, !!build.label));
       if (t < stitchedUntil && !build.gold) { // just merged: a bit of each, the right half in the incoming colours
-        x.save(); x.beginPath(); x.rect(px + 5, 0, 20, 100); x.clip();
+        x.save(); x.globalAlpha = healed(); x.beginPath(); x.rect(px + 5, 0, 20, 100); x.clip();
         repaint(incomingPx, () => minibot(build.type, px, by, stageOf(), false, t, !!build.label));
         x.restore();
       }
@@ -1611,7 +1615,7 @@
         { n: 10, pose: 'glance', start: () => { line = pickNew(['Right. Both of you, together.', "Fine. I'll take a bit of each.", 'I choose... not to choose.']); say('bot', line, 26); } },
         { n: 16, pose: 'tape', start: () => { rival.squashAt = t; } },
         { n: 14, pose: 'admire', start: () => {
-          rival = null; puff = 10; stitchedUntil = t + 3000; rb.style.opacity = 0; rT = 0;
+          rival = null; puff = 10; stitchedUntil = t + 900; rb.style.opacity = 0; rT = 0;
           if (line.startsWith('I choose')) setTimeout(() => say('kettle', 'Boring.', 18), 1200);
           else {
             setTimeout(() => miniSay(pickNew(['I contain multitudes.', 'I feel... whole.']), 30, true), 600);
