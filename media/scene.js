@@ -2241,8 +2241,12 @@
       return;
     }
     keySpin = 10 + wind * 4; windSpeed = 0.25 * wind;
-    if (Math.random() < 0.6) say('bot', pick(MUMBLES), 18);
-    else if (Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', pickNew(NUDGES), 24); }, 700);
+    if (Math.random() < 0.6) say('bot', pickNew(MUMBLES), 18);
+    else if (Math.random() < 0.6) setTimeout(() => {
+      if (awake) return;
+      const nudge = pickNew(NUDGES); say('kettle', nudge, 24);
+      if (nudge === 'Wind-up merchant.' && Math.random() < 0.5) setTimeout(() => { if (!awake) say('bot', '...Wind-up tinkerer.', 22); }, 1600); // he's not having that
+    }, 700);
   }
 
   window.addEventListener('message', (e) => {

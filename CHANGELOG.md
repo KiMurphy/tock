@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- His mumbles while you wind him up don't repeat so soon, and he has a word to say about being called a wind-up merchant.
+
 ## 1.1.2
 
 - Clocking off at night, he switches the lamp off before he goes to sleep. (Nodding off by himself, he leaves it on.)
