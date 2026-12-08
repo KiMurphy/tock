@@ -12,6 +12,8 @@
 // he did (or didn't) react to something.
 
 const vscode = require('vscode');
+const fs = require('fs');
+const path = require('path');
 
 const TICK_MS = 3000;          // how often we re-assess activity
 const EDIT_WINDOW_MS = 45000;  // activity is measured over this rolling window
@@ -502,6 +504,7 @@ function errorsThatCount() {
 // (so half-typed lines don't count), or a failing test run, and the robot
 // on the bench blows up. When they're all gone, it's quietly put back together.
 function checkBroken() {
+  if (conflictOpen) return; // conflict markers aren't your mistakes
   try { checkBrokenNow(); } catch (err) { log('Could not check for errors: ' + err.message); }
 }
 function checkBrokenNow() {
@@ -662,6 +665,30 @@ function checkDeleted(repo) {
   }, 1500);
 }
 
+// ---------- merges and conflicts ----------
+// A new commit on the same branch is usually yours, but it might be a merge (two parents) or other people's work
+// arriving in a pull (someone else's email on it). Neither of those is progress on your robot.
+let conflictOpen = false;
+async function whoseCommit(repo, commit) {
+  try {
+    const c = await repo.getCommit(commit);
+    if (c && c.parents && c.parents.length > 1) return 'merge';
+    let me = null;
+    try { me = await repo.getConfig('user.email'); } catch (_) { /* not set */ }
+    if (me && c && c.authorEmail && c.authorEmail.trim().toLowerCase() !== me.trim().toLowerCase()) return 'theirs';
+  } catch (_) { /* can't tell: assume it's yours, as before */ }
+  return 'mine';
+}
+// Mid-merge, git keeps MERGE_HEAD in the repo's git folder (in a worktree, .git is a file pointing at it).
+function stillMerging(repo) {
+  try {
+    const root = repo.rootUri.fsPath, dot = path.join(root, '.git');
+    let dir = dot;
+    if (fs.statSync(dot).isFile()) { const m = /gitdir:\s*(.+)/.exec(fs.readFileSync(dot, 'utf8')); if (m) dir = path.resolve(root, m[1].trim()); }
+    return fs.existsSync(path.join(dir, 'MERGE_HEAD'));
+  } catch (_) { return false; }
+}
+
 async function initGit() {
   const ext = vscode.extensions.getExtension('vscode.git');
   if (!ext) { log('Git: the built-in git extension is not available'); return; }
@@ -674,6 +701,8 @@ async function initGit() {
     const upOf = (h) => (h && h.upstream ? `${h.upstream.remote}/${h.upstream.name}` : null);
     let lastAhead = repo.state.HEAD ? repo.state.HEAD.ahead : undefined;
     let lastUp = upOf(repo.state.HEAD);
+    let lastConflicts = (repo.state.mergeChanges || []).length, conflictAt = null, wasConflict = false;
+    if (lastConflicts) { conflictOpen = true; conflictAt = lastCommit; }
     if (lastBranch) onBranch(lastBranch);
     ctx.subscriptions.push(repo.state.onDidChange(() => {
       const h = repo.state.HEAD;
@@ -684,12 +713,31 @@ async function initGit() {
       const up = upOf(h);
       if (h.name === lastBranch && h.commit === lastCommit && ((lastAhead > 0 && h.ahead === 0) || (!lastUp && up))) onPush(h.name, up);
       lastAhead = h.ahead; lastUp = up;
+      // conflicts: git lists the conflicted files until each one is marked resolved
+      const n = (repo.state.mergeChanges || []).length;
+      if (n > 0 && lastConflicts === 0) {
+        conflictOpen = true; conflictAt = h.commit; wasConflict = true;
+        log(`Git: merge conflict in ${n} file${n === 1 ? '' : 's'}: the incoming robot walks in`);
+        sendEvent('conflict', { files: n });
+      } else if (n === 0 && lastConflicts > 0) {
+        conflictOpen = false;
+        if (stillMerging(repo) || h.commit !== conflictAt) { log('Git: conflicts resolved: he merges the two robots'); sendEvent('conflictResolved'); }
+        else { log('Git: merge abandoned: the incoming robot leaves'); sendEvent('conflictAborted'); wasConflict = false; }
+      }
+      lastConflicts = n;
       if (h.name !== lastBranch) {
         lastBranch = h.name; lastCommit = h.commit;
         onBranch(h.name);
       } else if (h.commit && h.commit !== lastCommit) {
         const prev = lastCommit; lastCommit = h.commit;
-        if (prev) onCommit(h.name);
+        if (prev) {
+          const branch = h.name, after = wasConflict; wasConflict = false;
+          whoseCommit(repo, h.commit).then((kind) => {
+            if (kind === 'mine') onCommit(branch);
+            else if (kind === 'merge') { log(`Git: merge commit on ${branch}: not counted as your work`); if (!after) sendEvent('merged', {}); }
+            else { log(`Git: pulled other people's commits on ${branch}: not counted as your work`); sendEvent('merged', { pull: true }); }
+          });
+        }
       }
       checkDeleted(repo);
     }));

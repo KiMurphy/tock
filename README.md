@@ -35,6 +35,8 @@ If a branch name contains an ID in the common letters-dash-numbers shape (for ex
 | Editing | Thinking → pottering (slow tinkering, muttering, picking up parts) → working (tools, feeding parts, the loupe, trips to the furnace, steam and oily sweat) → in the zone after about 5 minutes of steady work, or a minute of very heavy editing |
 | An AI agent changing files (several files changing on disk that you weren't typing in) | He stops dead and picks up a signal on his antenna, then goes straight to hard work, or the zone for a big batch; each file moves the robot on, and he has opinions about it (the kettle suspects you just applied a stash) |
 | A commit | A stamp, then a calm moment to admire the robot (a commit also ends an agent burst) |
+| A merge conflict (git has conflicted files) | The incoming version of the robot walks in, hops up beside yours, and the two argue and butt heads while he sweats over it. Resolve it and he squashes them into one, stitched down the middle; abandon the merge and the incoming one huffs off out the door |
+| A clean merge, or pulling the team's work | A quick word, and no progress on your robot: it isn't your work |
 | A push (from anywhere) | He transmits it from his antenna, asks if it's done, the robot says it can't wait to get outside, and the **Done** button pulses for a minute |
 | New errors on lines you've changed, still there 15 seconds after you stop typing | The robot blows up and stays in bits until the errors are gone; then he quietly fixes it (tape, glue, a speed rebuild, or one he made earlier) and hopes nobody saw |
 | A test run starting (in VS Code's terminal, or a test task) | Nervous waiting while the robot paces the bench |

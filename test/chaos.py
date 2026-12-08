@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = 'file://' + os.path.join(HERE, 'harness', 'index.html')
 CHROME = os.environ.get('CHROME', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
 TICK = 10  # scene ticks per second
-EVENTS = ['agent', 'forge', 'commit', 'push', 'testStart', 'pass', 'fail', 'notMine', 'broke', 'fixed']
+EVENTS = ['agent', 'forge', 'commit', 'push', 'testStart', 'pass', 'fail', 'notMine', 'broke', 'fixed', 'conflict', 'conflictResolved', 'conflictAborted', 'merged', 'pulled']
 MOMENTS = ['cogitate', 'tocktock', 'dancer', 'rule', 'button', 'selfie', 'phone', 'nod', 'affirm', 'mutter', 'kettle', 'backToWork']
 
 

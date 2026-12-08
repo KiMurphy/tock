@@ -15,12 +15,13 @@ const ctx = { subscriptions: [], workspaceState: store(), globalState: store(), 
 ext.activate(ctx);
 const wv = { set html(h) {}, cspSource: '', asWebviewUri: () => '', onDidReceiveMessage: (f) => { wv.r = f; }, postMessage: (m) => { sent.push(m); return Promise.resolve(); } };
 provider.resolveWebviewView({ webview: wv, onDidDispose() {} });
-setTimeout(() => {
+const tick = () => new Promise((r) => setTimeout(r, 10)); // commits are checked (whose? a merge?) before they count
+setTimeout(async () => {
   wv.r({ type: 'ready' }); wv.r({ type: 'wound' });
   wv.r({ type: 'startTicket', id: 'BUG-1', robot: 0 });
-  for (const c of ['b', 'c']) { head = { name: 'develop', commit: c }; rl.forEach((f) => f()); }
+  for (const c of ['b', 'c']) { head = { name: 'develop', commit: c }; rl.forEach((f) => f()); await tick(); }
   wv.r({ type: 'startTicket', id: 'STORY-1', robot: 1 });
-  for (const c of ['d', 'e']) { head = { name: 'develop', commit: c }; rl.forEach((f) => f()); }
+  for (const c of ['d', 'e']) { head = { name: 'develop', commit: c }; rl.forEach((f) => f()); await tick(); }
   console.log(logs.filter((l) => /commit|New ticket/.test(l)).join('\n'));
   process.exit(0);
 }, 50);

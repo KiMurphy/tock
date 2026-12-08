@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Merge conflicts: the incoming robot walks in and argues with yours until you resolve it (squashed into one, stitched down the middle) or abandon the merge (it walks out).
+- Merges and pulls no longer count as your commits.
+- No 'broken' reactions to conflict markers while a merge is in progress.
+
 ## 0.5.0
 
 - Asks where you are on first run (or any time with **Tock: Set your location…**), so the weather, daylight and his voice follow your town or city.

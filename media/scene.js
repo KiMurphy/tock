@@ -16,6 +16,10 @@
   mb.className = 'bub'; mb.style.transform = 'translate(-50%,-100%)';
   wrap.appendChild(mb);
   let mT = 0, mbBench = false; // mbBench: the wee robot is talking from the bench, not walking
+  const rb = document.createElement('div'); // the incoming robot's bubble, in a merge conflict
+  rb.className = 'bub'; rb.style.transform = 'translate(-50%,-100%)'; rb.style.opacity = 0;
+  wrap.appendChild(rb);
+  let rT = 0;
 
   // ---------- drawing helpers ----------
   const R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(Math.round(a), Math.round(b), w, h); };
@@ -121,9 +125,10 @@
   };
   const loc = (txt) => (scots ? txt : PLAIN[txt] || txt);
   // the robot on the bench says something (it has its own bubble)
-  function miniSay(txt, dur) {
-    if (mini || !build || stageOf() < 3) return;
+  function miniSay(txt, dur, anyStage) {
+    if (mini || !build || (!anyStage && stageOf() < 3)) return;
     if (window.__tockTest) window.__tockTest.said.push([t, 'robot', txt]);
+    rb.style.opacity = 0; rT = 0;
     mb.textContent = loc(txt); mb.style.fontSize = bb.style.fontSize; mbBench = true; mb.style.opacity = 1; mT = Math.round((dur || 26) * 1.4);
   }
   // Starting work after a proper think: now and then he says so, and the kettle has an opinion.
@@ -197,6 +202,10 @@
       if (--mT === 0 || (!mini && !mbBench)) { mb.style.opacity = 0; mT = 0; mbBench = false; }
     }
     if (kT > 0 && --kT === 0) kb.style.opacity = 0;
+    if (rT > 0) {
+      rb.style.fontSize = bb.style.fontSize; place(rb, RIVAL_X + 5, 50, true);
+      if (--rT === 0 || !rival) { rb.style.opacity = 0; rT = 0; }
+    }
   }
 
   // ---------- sprites ----------
@@ -300,8 +309,20 @@
   // Gold-plating: draw a robot as usual into a spare canvas, then repaint everything but its outline in golds.
   const goldCnv = document.createElement('canvas'); goldCnv.width = 160; goldCnv.height = 100;
   const GOLDS = [[0x8a, 0x5a, 0x1a], [0xc9, 0x93, 0x2e], [0xf0, 0xc0, 0x48], [0xff, 0xec, 0xa0]];
-  function gilded(on, draw) {
-    if (!on) { draw(); return; }
+  function gilded(on, draw) { repaint(on ? goldPx : null, draw); }
+  function goldPx(d, i, lum) { const g = GOLDS[lum < 95 ? 0 : lum < 150 ? 1 : lum < 215 ? 2 : 3]; d[i] = g[0]; d[i + 1] = g[1]; d[i + 2] = g[2]; }
+  function incomingPx(d, i) { // the same robot from the other branch: its colours turned round the colour wheel
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    if (mx === mn) return;
+    const dd = mx - mn, sat = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+    let h = mx === r ? (g - b) / dd + (g < b ? 6 : 0) : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+    h = ((h / 6 + 0.42) % 1);
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p = 2 * l - q;
+    const f = (tt) => { tt = (tt + 1) % 1; return tt < 1 / 6 ? p + (q - p) * 6 * tt : tt < 0.5 ? q : tt < 2 / 3 ? p + (q - p) * (2 / 3 - tt) * 6 : p; };
+    d[i] = f(h + 1 / 3) * 255; d[i + 1] = f(h) * 255; d[i + 2] = f(h - 1 / 3) * 255;
+  }
+  function repaint(px, draw) {
+    if (!px) { draw(); return; }
     const keep = x, o = goldCnv.getContext('2d');
     o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, 160, 100); o.setTransform(keep.getTransform()); o.globalAlpha = 1;
     x = o; try { draw(); } finally { x = keep; }
@@ -311,8 +332,7 @@
       if (!d[i + 3]) continue;
       const lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
       if (lum < 55) continue; // the dark outline stays
-      const g = GOLDS[lum < 95 ? 0 : lum < 150 ? 1 : lum < 215 ? 2 : 3];
-      d[i] = g[0]; d[i + 1] = g[1]; d[i + 2] = g[2];
+      px(d, i, lum);
     }
     o.putImageData(img, 0, 0);
     keep.save(); keep.setTransform(1, 0, 0, 1, 0, 0); keep.drawImage(goldCnv, 0, 0); keep.restore();
@@ -338,6 +358,9 @@
   function stuckOn() {
     if (!build || broken) return;
     if (t < goldUntil) { const gy = botTop() - 57; [[85, 61, 2], [87, 60, 1], [88, 59, 2], [90, 58, 1], [91, 59, 1]].forEach(([a, b, w]) => R(a, b + gy, w, 1, '#eef2f5')); R(86, 62 + gy, 1, 2, '#eef2f5'); R(91, 60 + gy, 1, Math.min(3, 6 - gy), '#eef2f5'); } // dribbles of glue
+    if (t < stitchedUntil) { // merged: stitched down the middle where the two halves joined
+      for (let y = botTop() + 1; y < 65; y++) { R(89, y, 1, 1, '#2b2233'); if ((y - botTop()) % 3 === 1) R(88, y, 3, 1, '#e8d8a8'); }
+    }
     if (t < tapedUntil) { R(85, 58, 8, 2, '#e8d8a8'); R(88, 55, 2, 8, '#e8d8a8'); R(85, 58, 1, 2, '#c8b888'); }
     if (t < shineUntil) { // just gold-plated: twinkles that come and go on it
       const top = botTop();
@@ -366,6 +389,56 @@
   }
   // what he says about files changing that you weren't typing in (probably an AI agent: you're the meat proxy)
   const AGENT_LINES = ['Do I recognise a meat proxy at work?', 'Prompt engineering is still engineering, right?', 'Playing the slop machine, eh?'];
+  // ---------- merge conflicts: an incoming robot, same model, other branch ----------
+  // While git has conflicted files, a second robot (the incoming change) sits on the bench beside yours and the two bicker.
+  // Resolved: he squashes them into one, stitched down the middle. Merge abandoned: the incoming one huffs off out the door.
+  let rival = null, bumpT = 0, nextBicker = 0, stitchedUntil = 0;
+  const RIVAL_X = 98;
+  function bumpAt() { // a jump, a lean in, the clash, and bouncing apart: the bench robot's offset (the rival mirrors it)
+    const k = 24 - bumpT;
+    if (k < 8) return [Math.round(k / 2), -Math.round(Math.sin((k / 8) * Math.PI) * 4)];
+    if (k < 12) return [4, 0];
+    return [Math.max(0, 4 - (k - 12)), 0];
+  }
+  function drawRival() {
+    let dx = 0, dy = 0;
+    if (bumpT > 0) { const [bx, by2] = bumpAt(); dx = -bx; dy = by2; }
+    if (rival.squashAt) dx -= Math.round(Math.min(1, (t - rival.squashAt) / 14) * 13);
+    const cx = RIVAL_X + 5 + dx;
+    x.save(); x.translate(cx, 0); x.scale(-1, 1); x.translate(-cx, 0); // facing yours
+    repaint(incomingPx, () => minibot(rival.t, RIVAL_X + dx, 66 + dy, rival.stage, false, t));
+    x.restore();
+    if (bumpT === 12) { for (let i = 0; i < 6; i++) parts.push({ x: 93, y: botTop() + 2, dx: rnd(-1, 1), dy: rnd(-1.2, -0.3), l: 10, c: pick(['#fff4c0', '#f6c84c']) }); }
+    if (bumpT > 0) bumpT--;
+  }
+  function headbutt() { bumpT = 24; }
+  function bicker() { // the two robots have a go at each other: lines in their own bubbles, then a head-butt
+    if (!rival || !build) return;
+    const pairs = [
+      ['I was here first.', 'Get with the times.'],
+      ["I'm the original.", 'You smell a bit stale.'],
+      ["I've got history.", "I'm what develop wants."],
+    ];
+    const line = pickNew(pairs.map((p) => p[0])), reply = pairs.find((p) => p[0] === line)[1];
+    miniSay(line, 30, true);
+    setTimeout(() => rivalSay(reply), 3000);
+    setTimeout(headbutt, 6000);
+  }
+  function conflictBeat() { // it's arrived on the bench: a double take, the first row, and him sweating over it
+    nextBicker = t + 900; nextDaydream = Math.max(nextDaydream, t + 600);
+    const k = Math.random() < 0.4;
+    run([
+      { n: 12, pose: 'freeze', start: () => say('bot', pickNew(['Wait. Two of you?', "Hang on. Which one's mine?"]), 22) },
+      { n: 64, pose: 'anxious', start: () => bicker() },
+      { n: 34, pose: 'anxious', start: () => { say('bot', "Don't make me choose...", 30); if (k) setTimeout(() => say('kettle', 'People are afraid to merge.', 30), 2600); } },
+    ]);
+  }
+  function rivalSay(txt) {
+    if (!rival) return;
+    if (window.__tockTest) window.__tockTest.said.push([t, 'incoming', txt]);
+    mb.style.opacity = 0; mT = 0; mbBench = false; // one robot at a time
+    rb.textContent = loc(txt); rb.style.opacity = 1; rT = 34; placeBubbles();
+  }
   function hotMini(px, by, h) {
     if (build && broken && h === benchHeat) { // in bits: scattered parts, a bent spring, a wisp of smoke
       const col = TYPES[build.type].c;
@@ -377,7 +450,14 @@
       return;
     }
     if (!build) { R(px + 2, by - 6, 7, 6, K); R(px + 3, by - 5, 5, 4, '#9aa3ad'); R(px + 4, by - 4, 3, 2, BD); }
-    else gilded(build.gold, () => minibot(build.type, px, by, stageOf(), false, t, !!build.label));
+    else {
+      gilded(build.gold, () => minibot(build.type, px, by, stageOf(), false, t, !!build.label));
+      if (t < stitchedUntil && !build.gold) { // just merged: a bit of each, the right half in the incoming colours
+        x.save(); x.beginPath(); x.rect(px + 5, 0, 20, 100); x.clip();
+        repaint(incomingPx, () => minibot(build.type, px, by, stageOf(), false, t, !!build.label));
+        x.restore();
+      }
+    }
     if (h > 0) { x.globalAlpha = h * 0.75; R(px - 1, by - 14, 13, 15, '#f2a03c'); x.globalAlpha = 1; }
   }
   function limb(pts) {
@@ -983,6 +1063,7 @@
       x.save();
       if (left) { x.translate(px + 5, 0); x.scale(-1, 1); x.translate(-(px + 5), 0); }
       x.translate(px - 84, -hop);
+      if (bumpT > 0) { const [bx, by2] = bumpAt(); x.translate(bx, by2); }
       if (!moving && testing && awake && !broken && !mini) x.translate(t % 4 < 2 ? 0 : 1, t % 6 === 0 ? -1 : 0); // too unfinished to pace: it rattles
       if (fizzT > 0) { x.translate(t % 2 ? 1 : -1, 0); fizzT--; } // overheating: shaking harder and harder
       if (moving) gilded(build.gold, () => minibot(build.type, 84, 66, stageOf(), true, t));
@@ -994,6 +1075,7 @@
       }
       stuckOn();
       x.restore();
+      if (rival && !moving) drawRival();
       if (benchHeat > 0 && t % 3 === 0) parts.push({ x: 86 + rnd(0, 6), y: 52, dx: 0, dy: -0.5, l: 10, c: '#c9d1db' });
     }
     if (boom > 0) { // the bang: a bright core and a ring blowing outwards
@@ -1005,7 +1087,7 @@
       x.globalAlpha = 1; boom--;
     }
     if (puff > 0) { puff--; for (let i = 0; i < 3; i++) R(80 + rnd(0, 16), 54 + rnd(0, 12), 2, 2, '#d8d4cc'); }
-    if (mini) gilded(mini.gold, () => {
+    if (mini) repaint(mini.gold ? goldPx : mini.conflict ? incomingPx : null, () => {
       const m = mini;
       if (m.ph === 4) { x.save(); x.beginPath(); x.rect(142, 53, 15, 19); x.clip(); x.globalAlpha = Math.max(0, 1 - m.f / 12); minibotAt(m.t, m.x, m.y, 4, true, t, floorScale(m.y)); x.restore(); x.globalAlpha = 1; }
       else if (m.ph === -1) {
@@ -1222,6 +1304,10 @@
       else if (m.ph === 10) { m.f++; if (m.f === 2) door = 1; if (m.f >= 8) { m.ph = 11; m.f = 0; } }
       else if (m.ph === 11) { m.x = Math.max(143, m.x - 0.22); m.y = Math.min(76, m.y + 0.38); if (m.y >= 76) { m.ph = 12; m.f = 0; door = 0; } }
       else if (m.ph === 12) { m.f++; const k = m.f / 12; m.x = 143 - k * 17; m.y = 76 - k * 10 - Math.sin(Math.PI * k) * 6; if (m.f >= 12) { m.ph = 13; m.y = 66; m.x = 126; } }
+      else if (m.ph === 13 && m.conflict) {
+        m.x -= 0.8;
+        if (m.x <= RIVAL_X) { mini = null; rival = { t: m.t, stage: m.stage }; conflictBeat(); }
+      }
       else if (m.ph === 13) {
         m.x -= 0.8;
         if (m.x <= 84) {
@@ -1249,9 +1335,16 @@
       }
       else if (m.ph === 3) { m.f++; if (m.f === 3) door = 1; if (m.f >= 8) { m.ph = 4; m.f = 0; } }
       else if (m.ph === 4) { m.f++; m.y -= 0.25; if (m.f >= 12) { m.ph = 5; m.f = 0; } }
+      else if (m.conflict) { m.f++; if (m.f === 6) door = 0; if (m.f > 20) mini = null; }
       else { m.f++; if (m.f === 6) door = 0; if (m.f > 20) { outside.push({ t: m.t, x: WX + WW - 6, v: -0.3, hop: 0 }); if (outside.length > 5) outside.shift(); mini = null; celebrate(m.t); } }
     }
 
+    // a merge conflict sitting there: the two robots go at it again now and then, or he gets confused
+    if (rival && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) {
+      nextBicker = t + Math.floor(rnd(700, 1200));
+      if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
+      else bicker();
+    }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
       if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
@@ -1461,6 +1554,41 @@
         nextAgentLine = t + Math.floor(rnd(3000, 6000));
         setTimeout(() => say('bot', pickNew(AGENT_LINES), 32), 2500);
       }
+    },
+    conflict(m) { // git has conflicted files: the incoming version of the robot walks in
+      if (rival) return;
+      if (!awake || seq || react || mini) { if (!pendingEvents.some((q) => q.name === 'conflict')) pendingEvents.push({ ...m, name: 'conflict' }); return; }
+      if (!build || broken) { say('bot', pickNew(['Merge conflicts. Lovely.', 'Conflicts? Not on my bench.']), 26); return; }
+      mini = { t: build.type, x: 145, y: 72, ph: 10, f: 0, conflict: true, stage: stageOf() };
+    },
+    conflictResolved() { // all the conflicts sorted: he squashes the two into one
+      if (!rival) { pendingEvents = pendingEvents.filter((q) => q.name !== 'conflict'); return; }
+      if (!awake || seq || react) { if (!pendingEvents.some((q) => q.name === 'conflictResolved')) pendingEvents.push({ name: 'conflictResolved' }); return; }
+      run([
+        { n: 10, pose: 'glance', start: () => say('bot', pickNew(['Right. Both of you, together.', "Fine. I'll take a bit of each."]), 26) },
+        { n: 16, pose: 'tape', start: () => { rival.squashAt = t; } },
+        { n: 14, pose: 'admire', start: () => {
+          rival = null; puff = 10; stitchedUntil = t + 3000; rb.style.opacity = 0; rT = 0;
+          setTimeout(() => miniSay("We're stronger together.", 30, true), 600);
+          if (Math.random() < 0.6) setTimeout(() => say('kettle', 'Until the next merge.', 28), 3400);
+        } },
+      ]);
+    },
+    conflictAborted() { // the merge called off: the incoming one huffs off back out the door
+      if (!rival) { pendingEvents = pendingEvents.filter((q) => q.name !== 'conflict'); return; }
+      if (!awake || seq || react || mini) {
+        if (!awake) { rival = null; return; } // gone by the time he wakes
+        if (!pendingEvents.some((q) => q.name === 'conflictAborted')) pendingEvents.push({ name: 'conflictAborted' }); return;
+      }
+      rivalSay(pickNew(["Fine. I know when I'm not wanted.", 'Your loss.']));
+      run([{ n: 24, pose: 'glance' }, { n: 16, pose: 'idle', start: () => {
+        mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true }; rival = null; rb.style.opacity = 0; rT = 0;
+        setTimeout(() => say('bot', pickNew(['Phew.', 'Where were we?']), 20), 1500);
+      } }]);
+    },
+    merged(m) { // a merge or pull with no fuss: other people's work arriving, which isn't progress on yours
+      if (!awake || seq || react || rival) return;
+      say('bot', m.pull ? pickNew(['Catching up with the others.', "Ooh, new bits from the team."]) : pickNew(['Merged. Fresh parts in.', 'Got the latest from the others.']), 24);
     },
     agentBeat() {
       if (!awake || !agentOn) return;
@@ -1813,7 +1941,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
+  if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: !!rival, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.
     const holder = wrap.parentElement || document.body;
