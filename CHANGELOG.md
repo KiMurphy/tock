@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Merge conflicts: the incoming robot walks in and argues with yours until you resolve it (squashed into one, stitched down the middle) or abandon the merge (it walks out).
+- Merge conflicts: the incoming robot (built as far as yours) walks in and argues with yours until you resolve it (squashed into one, stitched down the middle) or abandon the merge (it walks out). He hates conflict.
 - Merges and pulls no longer count as your commits.
 - No 'broken' reactions to conflict markers while a merge is in progress.
 

@@ -414,7 +414,11 @@
   function headbutt() { bumpT = 24; }
   function bicker() { // the two robots have a go at each other: lines in their own bubbles, then a head-butt
     if (!rival || !build) return;
-    const pairs = [
+    const pairs = stageOf() < 3 ? [ // neither of them finished yet
+      ["At least I've got a head.", 'Says you, half a kit.'],
+      ["I'm nearly something.", "You're barely a robot."],
+      ['I was here first.', 'Get with the times.'],
+    ] : [
       ['I was here first.', 'Get with the times.'],
       ["I'm the original.", 'You smell a bit stale.'],
       ["I've got history.", "I'm what develop wants."],
@@ -426,11 +430,12 @@
   }
   function conflictBeat() { // it's arrived on the bench: a double take, the first row, and him sweating over it
     nextBicker = t + 900; nextDaydream = Math.max(nextDaydream, t + 600);
-    const k = Math.random() < 0.4;
+    const hate = Math.random() < 0.5;
     run([
       { n: 12, pose: 'freeze', start: () => say('bot', pickNew(['Wait. Two of you?', "Hang on. Which one's mine?"]), 22) },
       { n: 64, pose: 'anxious', start: () => bicker() },
-      { n: 34, pose: 'anxious', start: () => { say('bot', "Don't make me choose...", 30); if (k) setTimeout(() => say('kettle', 'People are afraid to merge.', 30), 2600); } },
+      { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
+      ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
     ]);
   }
   function rivalSay(txt) {
@@ -1105,10 +1110,11 @@
       }
       else if (m.ph < 4) minibotAt(m.t, m.x, m.y, 4, true, t, m.ph >= 2 ? floorScale(m.y) : m.ph === 1 ? 1 - (m.f / 12) * (1 - floorScale(76)) : 1);
       else if (m.ph >= 10) {
+        const st = m.conflict && m.stage !== undefined ? m.stage : 4;
         const sc = m.ph <= 11 ? floorScale(m.y) : m.ph === 12 ? floorScale(76) + (1 - floorScale(76)) * (m.f / 12) : 1, cx = m.x + 5;
         x.save(); x.translate(cx, 0); x.scale(-1, 1); x.translate(-cx, 0); // facing back into the room
         if (m.ph === 10) { x.beginPath(); x.rect(142, 53, 15, 19); x.clip(); }
-        minibotAt(m.t, m.x, m.y, 4, true, t, sc);
+        minibotAt(m.t, m.x, m.y, st, true, t, sc);
         x.restore();
       }
     });
