@@ -34,6 +34,8 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:poi
 #bar [hidden]{display:none!important}
 .b-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
 .b-end{margin-left:auto}
+.b-tip{margin-left:auto;min-width:0;flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis}
+#bar .b-row{flex-shrink:0}
 @keyframes b-nudge{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px #3794ff}}
 #bar #b-done.nudge{animation:b-nudge 1.4s ease-in-out infinite}
 .b-hint{opacity:.8}
@@ -162,7 +164,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     const TL = ['Bug', 'Story', 'Task', 'Spike', 'Chore', 'Subtask'];
     const tickets = Object.entries(st.builds).map(([id, t]) => ({ id, label: id, type: TL[t.type], robot: t.type, points: t.points || null }));
     const done = st.done.slice().reverse().map((t) => ({ id: t.id, label: t.id, type: TL[t.type], robot: t.type }));
-    send({ type: 'ticketState', label: b ? st.current : null, current: st.current, tickets, done, awake: st.awake });
+    send({ type: 'ticketState', label: b ? st.current : null, current: st.current, tickets, done, awake: st.awake, tip: !(st.tipKettle && st.tipClock) });
   }
 
   window.acquireVsCodeApi = () => ({
@@ -171,8 +173,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
       if (m.type === 'ready') send({ type: 'init', awake: st.awake, seen: st.seen, build: null, crate: [], outside: st.outside, weather: wx(wi), sun });
       if (m.type === 'wound') { st.awake = true; st.seen = true; log('Wound up for the day'); }
       if (m.type === 'slept') { st.awake = false; log('He has wound down and gone to sleep'); }
-      if (m.type === 'breakTaken') log('Tea break taken');
-      if (m.type === 'teaBreak') { log('Tea break taken'); ev('breakTaken', { wake: true }); }
+      if (m.type === 'breakTaken') { log('Tea break taken'); st.tipKettle = true; }
+      if (m.type === 'teaBreak') { st.tipKettle = true; log('Tea break taken'); ev('breakTaken', { wake: true }); }
       if (m.type === 'startTicket') startTicket(m.id, m.robot);
       if (m.type === 'switchTo' && st.builds[m.id]) startTicket(m.id, st.builds[m.id].type);
       else if (m.type === 'switchTo' && st.done.some((d) => d.id === m.id)) reopen(m.id);
@@ -183,7 +185,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
         if (changed) ev(m.id === st.current ? 'retype' : 'crate', { robot: m.robot, crate: crate() });
       }
       if (m.type === 'ticketDone') done();
-      if (m.type === 'clockOffClicked') $('off').click();
+      if (m.type === 'clockOffClicked') { st.tipClock = true; $('off').click(); }
       status();
     },
   });
@@ -277,7 +279,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     ev(n, { wake: w });
     if (cur) send({ type: 'progress', prog: cur.prog });
   });
-  $('kettle').onclick = () => { log('Long stretch without a break: the kettle offers a cuppa'); ev('kettleAsk', { wake: true }); };
+  $('kettle').onclick = () => { log('Long stretch without a break: the kettle offers a cuppa'); ev('kettleAsk', { wake: true, first: !st.kettleTaught }); st.kettleTaught = true; };
   $('coffee').onclick = () => ev('breakTaken', { wake: true });
   // scrub through the day: winds his clock to that time (sunrise ~8:35, sunset ~15:45)
   function setTime(h) {

@@ -32,11 +32,10 @@
       <button type="button" class="b-btn b-sec" id="b-ed-cancel">Cancel</button>
     </form>
     <div id="b-sleep" class="b-row b-hint" hidden>Asleep. Click the key on his back to start the day.</div>
-    <button type="button" class="b-btn b-sec b-end" id="b-tea">Tea break</button>
-    <button type="button" class="b-btn b-sec" id="b-off">Clock off</button>`;
+    <span id="b-tip" class="b-hint b-tip" hidden title="Tip: click the kettle for a tea break, and the clock on the wall to clock off.">Tip: click the kettle for a tea break, the clock to clock off.</span>`;
 
   const $ = (id) => document.getElementById(id);
-  let state = { current: null, tickets: [], done: [], awake: false };
+  let state = { current: null, tickets: [], done: [], awake: false, tip: false };
 
   // Kinds of job and the points scale come from settings (these are the defaults until they arrive)
   let config = { kinds: [{ name: 'Story', robot: 1 }, { name: 'Bug', robot: 0 }, { name: 'Subtask', robot: 5 }, { name: 'Spike', robot: 3 }, { name: 'Chore', robot: 4 }],
@@ -66,8 +65,7 @@
     $('b-ed').hidden = !showEdit;
     $('b-on').hidden = asleep || showNew || showEdit;
     $('b-edit').hidden = !state.current;
-    $('b-tea').hidden = asleep;
-    $('b-off').hidden = asleep;
+    $('b-tip').hidden = asleep || !state.tip; // first day only, until you've used both
     $('b-cancel').hidden = !(newMode && hasWork);
     $('b-done').hidden = !state.current;
 
@@ -130,8 +128,6 @@
     editMode = false; render();
   });
   $('b-ed-cancel').onclick = () => { editMode = false; render(); };
-  $('b-off').onclick = () => post({ type: 'clockOffClicked' });
-  $('b-tea').onclick = () => post({ type: 'teaBreak' });
 
   window.addEventListener('message', (e) => {
     const m = e.data || {};
@@ -140,7 +136,7 @@
       return;
     }
     if (m.type !== 'ticketState') return;
-    state = { current: m.current || null, tickets: m.tickets || [], done: m.done || [], awake: !!m.awake };
+    state = { current: m.current || null, tickets: m.tickets || [], done: m.done || [], awake: !!m.awake, tip: !!m.tip };
     if (Array.isArray(m.kinds) && m.kinds.length) { config = { kinds: m.kinds, points: Array.isArray(m.points) ? m.points : config.points }; applyConfig(); }
     if (m.lastKind !== undefined && document.activeElement !== $('b-type') && !newMode) $('b-type').value = String(m.lastKind);
     render();

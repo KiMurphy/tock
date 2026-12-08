@@ -133,6 +133,20 @@ const cfg = () => {
   };
 };
 const today = () => new Date().toDateString();
+// The working-day times were renamed (Wind-down time, Finishing time); anyone who set the old ones keeps them.
+function hourSetting(key, oldKey) {
+  const set = (conf, k) => { const i = conf.inspect ? conf.inspect(k) : null; return i && [i.globalValue, i.workspaceValue, i.workspaceFolderValue].find((v) => v !== undefined); };
+  const tock = vscode.workspace.getConfiguration('tock'), old = vscode.workspace.getConfiguration('workshop');
+  return set(tock, key) || set(tock, oldKey) || set(old, oldKey) || tock.get(key);
+}
+// The first-day tip in the bar (click the kettle for a tea break, the clock to clock off): gone once you've
+// used each, or after the first day.
+function tipSeen(which) { const k = 'tock.tipSeen.' + which; if (!ctx.globalState.get(k)) { ctx.globalState.update(k, true).then(() => updateStatus()); } }
+function showTip() {
+  const first = ctx.globalState.get('tock.firstSeen');
+  if (first && Date.now() - first > 24 * 3600e3) return false;
+  return !(ctx.globalState.get('tock.tipSeen.kettle') && ctx.globalState.get('tock.tipSeen.clock'));
+}
 
 function log(msg) {
   const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
@@ -163,7 +177,7 @@ function updateStatus(s) {
   }));
   const done = (s.done || []).slice().reverse().map((t) => ({ id: t.id, label: t.label || t.id, type: kindName(t), robot: t.type }));
   send({ type: 'ticketState', label: b ? (b.label || s.current) : null, current: s.current, tickets, done, awake: isAwake(),
-    lastKind: Math.min(ks.length - 1, ctx.globalState.get('workshop.lastKind', 0)), kinds: ks, points: pointsScale() });
+    lastKind: Math.min(ks.length - 1, ctx.globalState.get('workshop.lastKind', 0)), kinds: ks, points: pointsScale(), tip: showTip() });
 }
 
 // ---------- talking to the scene ----------
@@ -193,7 +207,7 @@ function sendInit() {
   });
   lastSent = { level: -1, away: null, heat: -1 };
   const toMins = (v, d) => { const mm = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return mm ? +mm[1] * 60 + +mm[2] : d; };
-  send({ type: 'hours', coreEnd: toMins(cfg().get('coreHoursEnd'), 960), lateAfter: toMins(cfg().get('lateAfter'), 1050) });
+  send({ type: 'hours', coreEnd: toMins(hourSetting('windDownTime', 'coreHoursEnd'), 960), lateAfter: toMins(hourSetting('finishingTime', 'lateAfter'), 1050) });
 }
 
 function onMessage(m) {
@@ -231,11 +245,11 @@ function onMessage(m) {
       break;
     }
     case 'ticketDone': shipCurrent(); break;
-    case 'clockOffClicked': clockOff(); break;
-    case 'teaBreak': focusMs = 0; asked = false; log('Tea break taken'); sendEvent('breakTaken', { wake: true }); break;
+    case 'clockOffClicked': tipSeen('clock'); clockOff(); break;
+    case 'teaBreak': tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); sendEvent('breakTaken', { wake: true }); break;
     case 'wound': ctx.globalState.update('workshop.everWound', true); wasAwake = true; ctx.globalState.update('workshop.awakeDay', today()).then(() => updateStatus()); log('Wound up for the day'); break;
     case 'slept': wasAwake = false; ctx.globalState.update('workshop.sleptDay', today()); ctx.globalState.update('workshop.awakeDay', null).then(() => updateStatus()); log('He has wound down and gone to sleep'); break;
-    case 'breakTaken': focusMs = 0; asked = false; log('Tea break taken'); break;
+    case 'breakTaken': tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); break;
     case 'menu': showMenu(); break;
   }
 }
@@ -270,6 +284,8 @@ body{display:flex;flex-direction:column}
 #bar [hidden]{display:none!important}
 .b-row{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
 .b-end{margin-left:auto}
+.b-tip{margin-left:auto;min-width:0;flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis}
+#bar .b-row{flex-shrink:0}
 @keyframes b-nudge{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px var(--vscode-focusBorder,#3794ff)}}
 #bar #b-done.nudge{animation:b-nudge 1.4s ease-in-out infinite}
 .b-hint{opacity:.8}
@@ -558,7 +574,7 @@ function tick() {
   const breakMs = Math.max(5, cfg().get('breakMinutes', 50)) * 60000;
   if (focused && (n > 0 || level > 0)) focusMs += TICK_MS;
   if (away) { focusMs = 0; asked = false; }
-  if (focusMs > breakMs && !asked) { asked = true; log('Long stretch without a break: the kettle is offering a cuppa'); sendEvent('kettleAsk'); }
+  if (focusMs > breakMs && !asked) { asked = true; const first = !ctx.globalState.get('tock.kettleTaught'); if (first) ctx.globalState.update('tock.kettleTaught', true); log('Long stretch without a break: the kettle is offering a cuppa'); sendEvent('kettleAsk', { first }); }
   const heat = Math.round(Math.min(1, focusMs / breakMs) * 10) / 10;
 
   checkBroken();
@@ -1150,7 +1166,7 @@ function activate(context) {
       log('Tock reset');
       sendInit();
     }),
-    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (aff('coreHoursEnd') || aff('lateAfter')) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
+    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (['coreHoursEnd', 'lateAfter', 'windDownTime', 'finishingTime'].some((k) => aff(k))) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
   );
 
   // Terminal results need VS Code's shell integration (on by default).

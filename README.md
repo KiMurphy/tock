@@ -31,7 +31,7 @@ He doesn't score you, track you or tell you to be more productive. He's company.
 3. Tell him where you are when he asks, for the weather in his window.
 4. Start working. Type a ticket ID into the bar under the workshop, or check out a branch with one in its name (like `feat/ABC-123-new-meter`) and he picks it up himself.
 
-He starts each day asleep at the bench. Start working and he wakes up, or wind the key on his back if you like a morning ritual. Press **Clock off** in the bar at the end of the day and he winds down for the night.
+He starts each day asleep at the bench. Start working and he wakes up, or wind the key on his back if you like a morning ritual. At the end of the day, click the clock on the wall and he winds down for the night. From your wind-down time it glows, so you'll spot it. Forget, and once it's past your finishing time and you've stopped, he starts nodding off, and eventually falls asleep by himself.
 
 ## Fits how you work
 
@@ -65,7 +65,9 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | An install (npm, pnpm, yarn, bun, pip, poetry, uv, `playwright install`, cargo, go, dotnet restore, bundle, composer, brew) | Parcels arrive at the door and pile up while it runs; he unpacks them when it finishes. If it fails, the top one bursts |
 | Deleting a ticket's branch locally | That robot leaves |
 | Editing on develop, main or master | He rubs the ticket off the board and chalks up the branch with a "!". The kettle may ask who needs a branching strategy. On main or master, the main branch's own robot descends from the ceiling to say a few words, and takes the bench while your robot waits in the crate. It goes back up when you leave main. If you start a ticket from the bar while on one of these branches, he takes that as working there on purpose (a repo where everyone works on main, say) and leaves the board and bench to your ticket. The robot keeps building, and the ticket goes back up when you switch to another branch |
-| A long stretch without a break | The kettle steams more and more, then offers a cuppa. Click the kettle or **Tea break** to take it |
+| A long stretch without a break | The kettle steams more and more, then offers a cuppa. Click the kettle to take it. Ignore it and it boils, rattles, whistles, then sulks for a while before trying again |
+| Wind-down time (4pm by default) | He mentions it's nearly time to call it a day, and the clock on the wall starts to glow: click it to clock off |
+| Finishing time (5:30pm by default), and you've stopped | He nods off and jolts awake, grumpier each time, and after about 20 minutes falls asleep by himself. Start typing and he comes round |
 | A while thinking | His mind wanders: thinking noises, affirmations, nodding off, doomscrolling, selfies, buttons he shouldn't press |
 | The real weather (Glasgow by default) | Weather in the window |
 
@@ -87,7 +89,7 @@ If a branch name contains an ID in the common letters-dash-numbers shape (for ex
 
 ## Settings
 
-Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, end of core hours and when "late" starts, which terminal commands count as tests or installs, which branches count as "main", and whether type errors count.
+Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, your wind-down and finishing times, which terminal commands count as tests or installs, which branches count as "main", and whether type errors count.
 
 ### Setting it up for your team
 

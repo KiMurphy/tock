@@ -92,6 +92,22 @@
   // until the first has finished, then says it. Whoever is already talking keeps their spot, so no bubble jumps.
   const heldLine = { bot: null, kettle: null }, quietSince = { bot: 0, kettle: 0 };
   let newcomer = null; // whose bubble came up second, while both are up: that one gives way
+  let askAt = null; // when the kettle started offering (its fuss goes by how long it's been ignored)
+  // 1 offering, 2 boiling and rattling, 3 whistling, 4 sulking; then after a while it starts again
+  const KF = { boil: 600, whistle: 1200, sulk: 1270, again: 9000 };
+  function kettleStage() {
+    if (!asked || askAt === null) return 0;
+    const f = t - askAt;
+    return f < KF.boil ? 1 : f < KF.whistle ? 2 : f < KF.sulk ? 3 : 4;
+  }
+  function kettleFuss() {
+    if (!asked || askAt === null || !awake) return;
+    const f = t - askAt;
+    if (f === KF.boil) say('kettle', "I'm boiling here.", 34);
+    if (f === KF.whistle) say('kettle', '*WHEEEEEEEE*', 40);
+    if (f === KF.sulk + 10) say('kettle', "Fine. I'll just sit here and stew.", 36);
+    if (f >= KF.sulk + KF.again) { askAt = t; say('kettle', pickNew(['Cuppa? Still offering.', 'Kettle\'s on, if you want it.']), 40); }
+  }
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
@@ -278,12 +294,13 @@
     const ex = front < 0 ? bx + 8 : bx - 8;
     ring(ex, cy - off, 6, h, false); ring(ex, cy + off, 6, h, false); R(ex - 1, cy - 1, 3, 3, K);
   }
-  function kettle(kx, ky, face) {
+  function kettle(kx, ky, face, lidUp) {
     R(kx, ky, 11, 8, K); R(kx + 1, ky + 1, 9, 7, mix('#c8744a', '#e0603a', heat * 0.6)); R(kx + 2, ky + 2, 2, 2, '#e8a878');
     R(kx - 3, ky + 2, 3, 2, K); R(kx - 3, ky + 3, 2, 1, '#c8744a');
     R(kx + 11, ky + 1, 3, 1, K); R(kx + 13, ky + 1, 1, 6, K); R(kx + 11, ky + 6, 3, 1, K);
-    R(kx + 4, ky - 2, 3, 2, K);
-    if (face === 'lit') { R(kx + 3, ky + 3, 2, 2, '#fff4c0'); R(kx + 7, ky + 3, 2, 2, '#fff4c0'); R(kx + 4, ky + 6, 3, 1, K); }
+    R(kx + 4, ky - 2 - (lidUp ? 1 : 0), 3, 2, K);
+    if (face === 'cross') { R(kx + 2, ky + 3, 3, 1, K); R(kx + 7, ky + 3, 3, 1, K); R(kx + 3, ky + 4, 1, 1, K); R(kx + 7, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
+    else if (face === 'lit') { R(kx + 3, ky + 3, 2, 2, '#fff4c0'); R(kx + 7, ky + 3, 2, 2, '#fff4c0'); R(kx + 4, ky + 6, 3, 1, K); }
     else if (face === 'wide') { R(kx + 3, ky + 3, 2, 2, '#ffffff'); R(kx + 7, ky + 3, 2, 2, '#ffffff'); R(kx + 4, ky + 4, 1, 1, K); R(kx + 8, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
     else { R(kx + 3, ky + 4, 1, 1, K); R(kx + 7, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
   }
@@ -729,10 +746,12 @@
     R(0, 47, 15, 12, g); R(0, 51, 13, 6, fb ? '#ffffff' : '#f2a03c');
     if (fb && t % 2 === 0) parts.push({ x: 4 + Math.random() * 10, y: 46, dx: Math.random() - 0.3, dy: -0.8, l: 10, c: Math.random() < 0.5 ? '#f6c84c' : '#e07a34' });
     if (!kHeld) {
-      const kj = asked && t % 2 ? 1 : 0;
-      kettle(4, 23 - kj, asked ? 'wide' : '');
+      const fs = kettleStage(), whistling = fs === 3;
+      const kj = (fs === 2 || whistling) && t % 2 ? 1 : 0;
+      kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0);
+      if (whistling) for (let i = 0; i < 2; i++) parts.push({ x: 1, y: 24 - kj, dx: rnd(-0.5, -0.1), dy: rnd(-1.6, -1.1), l: 14, l0: 14, c: '#ffffff', cloud: 1, rs: 0.3 });
       // a trail of steam from the spout: a faint wisp when warm, a proper plume when it's tea time
-      const hh = asked ? Math.max(heat, 0.9) : awake ? Math.max(heat, 0.12) : heat;
+      const hh = fs === 4 ? 0.3 : fs >= 2 ? 1 : asked ? Math.max(heat, 0.9) : awake ? Math.max(heat, 0.12) : heat;
       if (hh > 0.08) {
         const every = Math.max(1, Math.round(6 - hh * 5)), life = 20 + Math.round(hh * 12);
         if (t % every === 0) parts.push({ x: 1.5, y: 24 - kj, dx: 0.12 + hh * 0.15, dy: -0.4 - hh * 0.25, l: life, l0: life, c: '#e9edf1', cloud: 1, rs: 0.35 + hh * 0.5, wob: t % 20 });
@@ -744,7 +763,31 @@
     R(0, 72, 160, 1, '#2a1d15');
     // lamp
     R(98, 0, 1, 8, K); R(94, 8, 9, 3, K); R(97, 11, 3, 1, lamp ? '#fff4c0' : '#6a6050'); R(100, 11, 1, 6, '#8a8a90'); R(99, 17, 3, 2, BD);
+    wallClock();
   }
+  // The clock on the wall, by the door: the real time. Click it to clock off. From wind-down time it glows,
+  // gently, so you find out it's there when you'd want it; a bit more after finishing time.
+  const CLOCK = { x: 152, y: 24, r: 5 };
+  function clockGlow() {
+    if (!awake) return 0;
+    const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
+    if (mins < coreEnd) return 0;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.12);
+    return mins >= lateAfter ? 0.3 + 0.3 * pulse : 0.12 + 0.18 * pulse;
+  }
+  function wallClock() {
+    const { x: cx, y: cy, r } = CLOCK, gl = clockGlow();
+    if (gl > 0) { x.save(); x.globalAlpha = gl; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx + 0.5, cy + 0.5, r + 4, 0, Math.PI * 2); x.fill(); x.restore(); }
+    x.fillStyle = K; x.beginPath(); x.arc(cx + 0.5, cy + 0.5, r + 1, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#c9a04a'; x.beginPath(); x.arc(cx + 0.5, cy + 0.5, r + 0.5, 0, Math.PI * 2); x.fill(); // brass rim
+    x.fillStyle = '#f3ead2'; x.beginPath(); x.arc(cx + 0.5, cy + 0.5, r - 0.5, 0, Math.PI * 2); x.fill();
+    R(cx, cy - r + 1, 1, 1, '#8a7a62'); R(cx, cy + r - 1, 1, 1, '#8a7a62'); R(cx - r + 1, cy, 1, 1, '#8a7a62'); R(cx + r - 1, cy, 1, 1, '#8a7a62');
+    const d = new Date(nowMs()), mi = d.getMinutes(), hr = (d.getHours() % 12) + mi / 60;
+    const hand = (ang, len, col) => { for (let i = 1; i <= len; i++) R(Math.round(cx + Math.sin(ang) * i), Math.round(cy - Math.cos(ang) * i), 1, 1, col); };
+    hand((hr / 12) * Math.PI * 2, 2, K); hand((mi / 60) * Math.PI * 2, r - 1, '#3a2a20'); R(cx, cy, 1, 1, K);
+  }
+  const overClock = (cx, cy) => Math.hypot(cx - CLOCK.x, cy - CLOCK.y) <= CLOCK.r + 3;
+  const overKettle = (cx, cy) => cx > 0 && cx < 20 && cy > 18 && cy < 34;
   function furnaceFront() { if (!fb) return; for (let i = 0; i < 15; i++) { const h = 2 + Math.floor(Math.random() * 8); R(i, 59 - h, 1, h, Math.random() < 0.5 ? '#f6c84c' : '#f2a03c'); } }
 
   // ---------- the automaton ----------
@@ -1469,6 +1512,8 @@
 
     // daylight from the real sunrise/sunset, checked every few seconds
     if (t % 30 === 0) { dk = daylight(nowMs()); phase = dayPhase(nowMs()); }
+    kettleFuss();
+    dozing();
     // the end of core hours, and anyone still here after hours
     if (t % 30 === 0 && awake && !seq && !react) {
       const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes(), day = d.toDateString();
@@ -2022,7 +2067,10 @@
         mini = { t: m.robot, x: 26, y: 82, ph: 2, f: 0, tg: true };
       }
     },
-    kettleAsk() { if (asked) return; asked = true; say('kettle', "That's a good while now. Cuppa?", 50); },
+    kettleAsk(m) { // a long stretch without a break: the kettle offers, then makes more and more of a fuss
+      if (asked) return; asked = true; askAt = t;
+      say('kettle', m && m.first ? 'Fancy a cuppa? Give me a tap when you want a break.' : pickNew(["That's a good while now. Cuppa?", 'Fancy a cuppa?']), 50);
+    },
     breakTaken() { startBreak(true); },
   };
 
@@ -2050,6 +2098,27 @@
     if (isNew) steps.push({ n: 14, pose: 'bin', end: () => { partCol = pick(PARTC); applyTicket(m); } });
     else steps.push({ n: 2, pose: 'idle', end: () => applyTicket(m) });
     if (steps.length) run(steps); else if (isNew) swapTool();
+  }
+  // Past finishing time and you've stopped: he starts nodding off, jolting awake, more and more, and if you
+  // still don't clock him off he falls asleep where he stands. Typing again brings him round.
+  let nextNod = 0, nods = 0;
+  const DOZE = { start: 6000, asleep: 12000 }; // ten minutes still, then twenty
+  function dozing() {
+    if (!awake || act !== 0 || seq || react || rival || t % 10) return;
+    const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
+    if (mins < lateAfter) { nods = 0; return; }
+    const still = (t - thinkSince) * rampMul;
+    if (still < DOZE.start || t < nextNod) return;
+    if (still >= DOZE.asleep) { // that's him
+      say('bot', pickNew(['Night, then.', "I'll just... rest my...", 'Zzz...']), 28);
+      run([{ n: 30, pose: 'droop' }, { n: 12, pose: 'droop', end: () => { awake = false; wind = 0; keySpin = 30; windSpeed = -0.12; nods = 0; nextDream = t + Math.floor(rnd(50, 300) / rampMul); post({ type: 'slept' }); } }]);
+      return;
+    }
+    nods++;
+    const long = 20 + Math.min(4, nods) * 10;
+    const line = nods < 3 ? pickNew(["I'm awake! I'm awake.", 'Just resting my eyes.', 'Wha-? I\'m up.']) : pickNew(['Can we not just go home?', 'Five more minutes...', "I'm not even here any more."]);
+    run([{ n: long, pose: 'droop' }, { n: 8, pose: 'freeze', start: () => say('bot', line, 26) }, { n: 10, pose: 'idle' }]);
+    nextNod = t + Math.floor(rnd(500, 900) / rampMul);
   }
   // End of the day: hang the tool up, a big stretch and yawn, then he slumps
   // and the key turns slowly backwards as he unwinds.
@@ -2146,7 +2215,7 @@
       { n: 30, pose: 'spour', dir: -1 },
       { n: 8, pose: 'slift', dir: -1, end: () => { kHeld = false; } },
       { n: 16, pose: 'walk', from: -50, to: 0 },
-      { n: 22, pose: 'content', start: () => { say('bot', "Ahh. That's the stuff.", 30); setTimeout(() => say('kettle', pickNew(['Better?', 'Every last drop, eh?']), 25), 900); }, end: () => { hasTool = true; asked = false; } },
+      { n: 22, pose: 'content', start: () => { say('bot', "Ahh. That's the stuff.", 30); setTimeout(() => say('kettle', pickNew(['Better?', 'Every last drop, eh?']), 25), 900); }, end: () => { hasTool = true; asked = false; askAt = null; } },
     ]);
     if (!fromExtension) post({ type: 'breakTaken' });
   }
@@ -2218,11 +2287,18 @@
     }
   });
 
+  // things you can click show it: a pointer, and a tooltip saying what they do
+  c.addEventListener('mousemove', (e) => {
+    const r = c.getBoundingClientRect(), cx = ((e.clientX - r.left) / r.width) * 160, cy = ((e.clientY - r.top) / r.height) * 100;
+    const what = !awake ? (cx > 60 && cx < 130 && cy > 18 && cy < 70 ? 'Wind him up to start the day' : '') : overKettle(cx, cy) ? 'Tea break' : overClock(cx, cy) ? 'Clock off' : '';
+    c.style.cursor = what ? 'pointer' : ''; if (c.title !== what) c.title = what;
+  });
   c.addEventListener('click', (e) => {
     const r = c.getBoundingClientRect();
     const cx = ((e.clientX - r.left) / r.width) * 160, cy = ((e.clientY - r.top) / r.height) * 100;
     if (!awake) { if (cx > 60 && cx < 130 && cy > 18 && cy < 70) windUp(); return; }
-    if (cx > 0 && cx < 20 && cy > 18 && cy < 34) { startBreak(false); return; }
+    if (overKettle(cx, cy)) { startBreak(false); return; }
+    if (overClock(cx, cy)) { post({ type: 'clockOffClicked' }); return; }
     if (cx > 60 + ox && cx < 108 + ox && cy > 12 && cy < 66 && !seq && !react) react = { p: 'dance', f: 0, n: 30 };
   });
 
@@ -2233,6 +2309,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
+  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); } // jump the kettle's fuss on (tests only)
   if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.

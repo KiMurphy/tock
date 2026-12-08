@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- A clock on the wall, showing the real time. Click it to clock off. From your wind-down time it glows, gently at first and more after your finishing time.
+- Past your finishing time, if you've stopped working, he starts nodding off and jolting awake, grumpier each time, and after about 20 minutes falls asleep by himself. Typing brings him round.
+- The kettle makes more of a fuss when a break's overdue: it boils, rattles, whistles, then sulks for a while before offering again. The first time ever, it tells you to give it a tap.
+- The kettle and clock show a pointer and a tooltip on hover. Tea break and Clock off have left the bar, so the ticket controls fit in a narrow panel; on your first day a tip there points at the kettle and clock. Both are still in the Tock menu and the Command Palette.
+- The day's times are now called **Wind-down time** and **Finishing time** in Settings. If you'd set the old ones, they still count.
+
 ## 1.0.2
 
 - Tidier credits.

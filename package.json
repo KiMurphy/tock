@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "A wind-up tinkerer who works when you do. He builds a robot for every ticket while you code.",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {
@@ -160,17 +160,29 @@
           "minimum": 0.1,
           "description": "If you pick story points (1, 2, 3, 5, 8 or 13) when starting a ticket, each point is this many hours of hands-on work, and about one and a half commits."
         },
-        "tock.coreHoursEnd": {
+        "tock.windDownTime": {
           "type": "string",
           "default": "16:00",
           "pattern": "^\\d{1,2}:\\d{2}$",
-          "description": "When core hours end (24-hour clock). After this he mentions it's nearly time to call it a day."
+          "order": 1,
+          "description": "When your day starts winding down (24-hour clock). He mentions it's nearly time to call it a day, and the clock on the wall starts to glow (click it to clock off)."
+        },
+        "tock.finishingTime": {
+          "type": "string",
+          "default": "17:30",
+          "pattern": "^\\d{1,2}:\\d{2}$",
+          "order": 2,
+          "description": "When you should really be finished (24-hour clock). After this the kettle asks why you're still here, and if you stop working he starts nodding off, and eventually falls asleep by himself."
+        },
+        "tock.coreHoursEnd": {
+          "type": "string",
+          "default": "16:00",
+          "markdownDeprecationMessage": "Renamed: use **Wind-down time** (`tock.windDownTime`). This one still works if you'd already set it."
         },
         "tock.lateAfter": {
           "type": "string",
           "default": "17:30",
-          "pattern": "^\\d{1,2}:\\d{2}$",
-          "description": "After this time (24-hour clock), the kettle starts asking why you're still here."
+          "markdownDeprecationMessage": "Renamed: use **Finishing time** (`tock.finishingTime`). This one still works if you'd already set it."
         },
         "tock.ignoreTypeErrors": {
           "type": "boolean",
