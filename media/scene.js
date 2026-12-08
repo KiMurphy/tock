@@ -455,7 +455,8 @@
     run([
       walkedIn
         ? { n: 26, pose: 'freeze', start: () => { say('bot', 'Wait. Where did you come from?', 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', "Which one's the evil twin?", 26), 1800); } }
-        : { n: 12, pose: 'freeze', start: () => say('bot', pickNew(['Wait. Two of you?', "Hang on. Which one's mine?"]), 22) },
+        : { n: 16, pose: 'freeze', start: () => say('bot', 'There are two of them!', 22) }, // out of the orb: say what happened, plainly
+      ...(!walkedIn && Math.random() < 0.4 ? [{ n: 30, pose: 'droop', start: () => { say('bot', 'Oh FFS!', 14); setTimeout(() => say('kettle', 'Fix Forsaken Syntax?', 24), 1300); } }] : []),
       { n: 64, pose: 'anxious', start: () => bicker() },
       { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
       ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
