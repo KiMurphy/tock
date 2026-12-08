@@ -127,7 +127,7 @@
   const pacing = () => testing && awake && build && !broken && !mini && stageOf() >= 3;
   const paceX = () => { if (!pacing()) return 84; const p = (t % 90) / 90; return Math.round(78 + (p < 0.5 ? p * 2 : 2 - p * 2) * 22); };
   const stageOf = () => (build ? (build.prog < 0.2 ? 1 : build.prog < 0.5 ? 2 : build.prog < 0.8 ? 3 : 4) : 0);
-  const building = () => !!build && !mini;
+  const building = () => (!!build && !mini) || benchTaken(); // main's robot on the bench counts: he works on that
 
   // ---------- speech ----------
   // A test result that comes back very fast waits until he's had a couple of seconds of nerves
@@ -1055,7 +1055,8 @@
     if (pose === 'hatchpull' && build) { const [px, py] = L[2]; botAt = [px - 5, py + 4]; gilded(build.gold, () => minibot(build.type, px - 5, py + 4, stageOf(), false, t)); x.save(); x.translate(px - 5 - 84, py + 4 - 66); stuckOn(); x.restore(); }
     if (pose === 'inspect') {
       const k = seq ? seq.f : 20, down = k >= 8 && k < 37;
-      if (build) { const bob = k % 16 < 8 ? 0 : 1; botAt = [hx - 2, hy - 1 + bob]; gilded(build.gold, () => minibot(build.type, hx - 2, hy - 1 + bob, stageOf(), false, t)); x.save(); x.translate(hx - 2 - 84, hy - 1 + bob - 66); stuckOn(); x.restore(); }
+      if (benchTaken()) { const bob = k % 16 < 8 ? 0 : 1; botAt = [hx - 2, hy - 1 + bob]; minibot(angel.ti, hx - 2, hy - 1 + bob, 4, false, t); } // main's, while it has the bench
+      else if (build) { const bob = k % 16 < 8 ? 0 : 1; botAt = [hx - 2, hy - 1 + bob]; gilded(build.gold, () => minibot(build.type, hx - 2, hy - 1 + bob, stageOf(), false, t)); x.save(); x.translate(hx - 2 - 84, hy - 1 + bob - 66); stuckOn(); x.restore(); }
       if (down) { // brass loupe flipped down over his right eye; the eye looks enormous through it
         R(81, 23, 11, 11, K); R(82, 22, 9, 13, K); R(82, 24, 9, 9, BR); R(83, 23, 7, 11, BR);
         R(83, 25, 7, 7, '#cfeef2'); R(84, 24, 5, 9, '#cfeef2');
@@ -1132,7 +1133,7 @@
   // yours comes back out.
   let angel = null; // { at, ti, leaveAt? }
   const AX = 84, AY = 66; // its spot: the middle of the bench, where yours usually is
-  const AF = { land: 34, speak: 62, fade: 92, work: 104, edgy: 124, gripe: 196, rest: 230 };
+  const AF = { land: 34, speak: 62, fade: 92, work: 104, edgy: 124, rest: 200 };
   const angelF = () => (angel ? t - angel.at : -1);
   const leavingF = () => (angel && angel.leaveAt !== undefined ? t - angel.leaveAt : -1);
   const angelResting = () => angel && angel.leaveAt === undefined && angelF() >= AF.rest;
@@ -1175,8 +1176,7 @@
         R(d < 0 ? wx - 1 : wx, wy, 1, 4, '#d8dde6');
       });
     }
-    gilded(g > 0.5, () => minibot(angel.ti, AX, ay, 4, true, t));
-    botAt = [AX, ay];
+    if (!(pose === 'inspect' && benchTaken() && g === 0)) { gilded(g > 0.5, () => minibot(angel.ti, AX, ay, 4, true, t)); botAt = [AX, ay]; } // (unless he's holding it up for a look)
     if (g > 0.4) { const hy = ay - 24 + (f % 20 < 10 ? 0 : -1); R(cx - 4, hy, 8, 1, '#f6c84c'); R(cx - 5, hy + 1, 1, 1, '#f6c84c'); R(cx + 4, hy + 1, 1, 1, '#f6c84c'); R(cx - 4, hy + 2, 8, 1, '#f6c84c'); }
     if (g > 0.9 && f % 9 === 0) parts.push({ x: cx + rnd(-14, 10), y: ay - rnd(4, 20), dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, c: pick(['#f6c84c', '#fff4c0']), note: 1 });
     if (g > 0.5 && f % 4 === 0) parts.push({ x: cx + rnd(-8, 8), y: ay - rnd(0, 22), dx: 0, dy: rnd(-0.3, 0.1), l: 6, c: '#ffffff' });
@@ -1186,7 +1186,6 @@
     if (f === AF.speak) { angelTalk = true; rivalSay('Look on my works, ye Mighty, and despair!'); }
     if (f === AF.work && awake && !seq) run([{ n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 22, pose: 'peer' }, { n: 10, pose: 'fitpart' }, { n: 20, pose: 'inspect' }]);
     if (f === AF.edgy) { angelTalk = true; rivalSay('Branching is for losers.'); setTimeout(() => { if (angel) say('kettle', 'OMG. So cool.', 24); }, 2400); }
-    if (f === AF.gripe && awake && Math.random() < 0.6) say('bot', "We can't all be main.", 26);
   }
   function startAngel(quiet) {
     if (angel) return;
@@ -1490,10 +1489,11 @@
       else if (!awake) lamp = 0;
     }
     if (awake && dk >= 0.7 && !lamp && !seq && !react) {
+      nextDaydream = Math.max(nextDaydream, t + 300); // the light going on is the moment; no sudden daydream on top of it
       run([
         { n: 8, pose: 'idle' }, { n: 10, pose: 'reachUp' },
         { n: 14, pose: 'reachUp', flick: [1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1] },
-        { n: 4, pose: 'idle' },
+        { n: 4, pose: 'idle', start: () => { if (Math.random() < 0.6) { if (Math.random() < 0.5) say('kettle', 'Let there be light.', 26); else say('bot', pickNew(['That\'s better. I can see what I\'m doing now.', 'Helps to see what you\'re doing.']), 28); } } },
       ]);
     }
 
@@ -1850,7 +1850,7 @@
     forge() {
       // busy? the trip waits its turn rather than interrupting him
       if (awake && (seq || react) && (building() || pendingTake)) { if (!pendingEvents.some((q) => q.name === 'forge')) pendingEvents.push({ name: 'forge' }); return; }
-      if (!awake || !building()) { fb = 1; if (build) benchHeat = 1; setTimeout(() => { fb = 0; }, 2500); return; }
+      if (!awake || !building() || benchTaken()) { fb = 1; if (build && !benchTaken()) benchHeat = 1; setTimeout(() => { fb = 0; }, 2500); return; }
       run([
         { n: 8, pose: 'tongsFront', start: () => { lastTrip = t; }, end: () => { carrying = true; carryHeat = 0; } }, // tool down on the bench, tongs at the ready
         { n: 18, pose: 'scarry', from: 0, to: -50 },

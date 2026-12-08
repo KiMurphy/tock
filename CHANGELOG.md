@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.15
+
+- On main or master he works on main's robot, even with no ticket on the go (he used to just potter about). Holding it up for a close look, he picks up main's robot rather than yours from the crate. No furnace trips while main has the bench.
+- Dropped "We can't all be main."
+- When he switches the lamp on in the evening, the kettle sometimes says "Let there be light." (or he says it helps to see what he's doing), and he doesn't drift straight into a daydream.
+
 ## 0.5.14
 
 - Main's robot keeps the bench for as long as you're editing on main or master; your robot waits in the crate and comes back out when you leave. Start a ticket from the bar while there and he takes it that you're working on main on purpose: main goes back up and doesn't come down again until you've left and come back.

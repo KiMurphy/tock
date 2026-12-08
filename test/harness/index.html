@@ -225,8 +225,9 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   }
 
   let br = 0;
-  $('ondev').onclick = () => { log('Editing on develop: he chalks it up on the board'); ev('branchFlag', { branch: 'develop', wake: wake() }); };
-  $('onmain').onclick = () => { log('Editing on main: he chalks it up, and main descends'); ev('branchFlag', { branch: 'main', wake: wake() }); };
+  const editing = () => { const btn = document.querySelector('[data-a="2"]'); if (btn && st.level < 2) btn.click(); }; // editing counts as working, as it does for real
+  $('ondev').onclick = () => { log('Editing on develop: he chalks it up on the board'); ev('branchFlag', { branch: 'develop', wake: wake() }); editing(); };
+  $('onmain').onclick = () => { log('Editing on main: he chalks it up, and main descends'); ev('branchFlag', { branch: 'main', wake: wake() }); editing(); };
   $('offdev').onclick = () => { log('Off develop: the ticket goes back up on the board'); ev('branchFlag', { branch: null }); };
   $('branch').onclick = () => { br++; const id = ['PAY-' + (880 + br), 'feature/AB-' + (12 + br)][br % 2]; const key = id.match(/[A-Z][A-Z0-9]+-\d+/)[0]; log('Git: on branch ' + id + ', ticket ' + key); startTicket(key, br % 4); };
 
