@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.12
+
+- Editing on main or master: once he's chalked it up, the main branch descends from the ceiling in a shaft of light (gold, winged, haloed, to angelic music) and says a few words before going back up.
+- The chalk M no longer looks like an H.
+
 ## 0.5.11
 
 - A branch switch, pull or stash no longer looks like an AI agent when VS Code's git view is slow to notice it (for example, when you switch branch outside VS Code). He watches git's own files for that now.

@@ -251,8 +251,9 @@
       else if (h && t - quietSince[who] >= 5) say(who, h[0], h[1]);
     }
     if (rT > 0) {
-      rb.style.fontSize = bb.style.fontSize; place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
-      if (--rT === 0 || (!rival && !binTalk)) { rb.style.opacity = 0; rT = 0; binTalk = false; }
+      rb.style.fontSize = bb.style.fontSize;
+      if (angelTalk) place(rb, ANGEL_X + 5, Math.max(14, angelY() - 26), true); else place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
+      if (--rT === 0 || (!rival && !binTalk && !(angelTalk && angel))) { rb.style.opacity = 0; rT = 0; binTalk = false; angelTalk = false; }
     }
   }
 
@@ -514,8 +515,9 @@
       ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
     ]);
   }
+  let angelTalk = false;
   function rivalSay(txt) {
-    if (!rival && !binTalk) return;
+    if (!rival && !binTalk && !angelTalk) return;
     if (window.__tockTest) window.__tockTest.said.push([t, 'incoming', txt]);
     mb.style.opacity = 0; mT = 0; mbBench = false; // one robot at a time
     rb.textContent = loc(txt); rb.style.opacity = 1; rT = 34; placeBubbles();
@@ -558,7 +560,7 @@
   const GLYPH = {
     A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100',
     G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111',
-    M: '101111101101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101',
+    M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101',
     S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101101111101', X: '101101010101101',
     Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
     4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
@@ -1122,6 +1124,56 @@
     if (t % 4 < 2) { R(cx - 6, cy - 4, 3, 2, K); R(cx + 4, cy - 6, 2, 3, K); }
   }
 
+  // ---------- the main branch, descending ----------
+  // Editing on main or master: once he's chalked it up, the main branch's robot comes down from the ceiling in a
+  // shaft of light, finished, gold, winged and haloed, makes its pronouncement, and goes back up.
+  let angel = null; // { at, ti }
+  const ANGEL = { down: 34, stay: 86, up: 32 }, ANGEL_X = 112, ANGEL_Y = 48;
+  function angelY() {
+    if (!angel) return -99;
+    const f = t - angel.at, ease = (k) => 1 - (1 - k) * (1 - k);
+    if (f < ANGEL.down) return Math.round(-6 + (ANGEL_Y + 6) * ease(f / ANGEL.down));
+    if (f < ANGEL.down + ANGEL.stay) return ANGEL_Y + Math.round(Math.sin((f - ANGEL.down) * 0.12) * 1.5);
+    const k = (f - ANGEL.down - ANGEL.stay) / ANGEL.up; return Math.round(ANGEL_Y - (ANGEL_Y + 8) * k * k);
+  }
+  function drawAngel() {
+    if (!angel) return;
+    const f = t - angel.at, total = ANGEL.down + ANGEL.stay + ANGEL.up;
+    if (f >= total) { angel = null; return; }
+    const ay = angelY(), cx = ANGEL_X + 5;
+    const a = f < 8 ? f / 8 : f > total - 10 ? (total - f) / 10 : 1; // the light fades in and out
+    // the shaft of light from the ceiling, and a glow round it
+    x.save();
+    x.globalAlpha = 0.16 * a; R(cx - 9, 0, 18, ay + 4, '#fff4c0');
+    x.globalAlpha = (0.22 + (f % 6 < 3 ? 0.04 : 0)) * a; R(cx - 5, 0, 10, ay + 2, '#fff4c0');
+    x.globalAlpha = 0.28 * a; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx, ay - 9, 13, 0, Math.PI * 2); x.fill();
+    x.restore();
+    // wings, flapping
+    const up = Math.floor(f / 5) % 2 === 0, wy = ay - 13 + (up ? -1 : 1);
+    [[-1, ANGEL_X - 1], [1, ANGEL_X + 11]].forEach(([d, wx]) => {
+      const rows = up ? [[0, 6], [1, 5], [2, 4], [3, 2]] : [[0, 3], [1, 5], [2, 6], [3, 4]];
+      rows.forEach(([r, w]) => { const x0 = d < 0 ? wx - w : wx; R(x0, wy + r, w, 1, '#ffffff'); });
+      R(d < 0 ? wx - 1 : wx, wy, 1, 4, '#d8dde6');
+    });
+    // the robot itself: finished, and gold
+    gilded(true, () => minibot(angel.ti, ANGEL_X, ay, 4, true, t));
+    // halo
+    const hy = ay - 24 + (f % 20 < 10 ? 0 : -1);
+    R(cx - 4, hy, 8, 1, '#f6c84c'); R(cx - 5, hy + 1, 1, 1, '#f6c84c'); R(cx + 4, hy + 1, 1, 1, '#f6c84c'); R(cx - 4, hy + 2, 8, 1, '#f6c84c');
+    // music, since the game is silent, and the odd sparkle
+    if (f < ANGEL.down + ANGEL.stay && f % 9 === 0) parts.push({ x: cx + rnd(-14, 10), y: ay - rnd(4, 20), dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, c: pick(['#f6c84c', '#fff4c0']), note: 1 });
+    if (f % 4 === 0) parts.push({ x: cx + rnd(-8, 8), y: ay - rnd(0, 22), dx: 0, dy: rnd(-0.3, 0.1), l: 6, c: '#ffffff' });
+    // its words, and his
+    if (f === ANGEL.down + 4) { angelTalk = true; rivalSay('Look on my works, ye Mighty, and despair!'); }
+    if (f === ANGEL.down + 50 && awake && !seq && Math.random() < 0.7) say('bot', pickNew(['...Show-off.', 'Must be nice.', "We can't all be main."]), 26);
+  }
+  function startAngel() {
+    if (angel || !awake) return;
+    angel = { at: t, ti: build ? build.type : 1 };
+    say('kettle', '*angelic music plays*', 30);
+    if (!seq && !react) run([{ n: 12, pose: 'freeze' }, { n: 60, pose: 'glance' }]);
+  }
+
   // ---------- parcels (installs) ----------
   function parcelBox(px, py, s) { // a cardboard box with tape down the middle, s = 1 full size
     const w = Math.max(4, Math.round(11 * s)), h = Math.max(3, Math.round(8 * s));
@@ -1594,6 +1646,7 @@
     t++;
     tick();
     room();
+    drawAngel();
     toolShown = false;
     bot();
     furnaceFront();
@@ -1796,6 +1849,7 @@
       const steps = boardText ? boardSteps(boardText, true, null, !!want) : [];
       const br = boardBranch;
       if (br) steps.push(...boardSteps(want, false, () => {
+        if (/^(main|master)$/i.test(br)) { setTimeout(() => { if (boardBranch === br) startAngel(); }, 800); return; } // the big one
         if (Math.random() < 0.75) setTimeout(() => { if (boardBranch === br) say('kettle', pickNew(['Who needs a branching strategy?', `You know you're on ${br}, right?`], 'branchquip'), 28); }, 1200);
       }));
       else if (want) steps.push(...boardSteps(want, false, () => say('bot', 'Back to ' + want + '.', 26)));
