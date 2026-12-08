@@ -704,6 +704,10 @@ async function initGit() {
     let lastUp = upOf(repo.state.HEAD);
     let lastConflicts = (repo.state.mergeChanges || []).length, conflictAt = null, wasConflict = false;
     if (lastConflicts) { conflictOpen = true; conflictAt = lastCommit; }
+    // Git fills in the repo's state a moment after VS Code opens it. Whatever it finds then was already there
+    // before Tock started (a merge you were in the middle of yesterday, say), so it's the starting point, not news.
+    const watchedAt = Date.now();
+    let baselined = lastConflicts > 0;
     if (lastBranch) onBranch(lastBranch);
     ctx.subscriptions.push(repo.state.onDidChange(() => {
       const h = repo.state.HEAD;
@@ -716,6 +720,10 @@ async function initGit() {
       lastAhead = h.ahead; lastUp = up;
       // conflicts: git lists the conflicted files until each one is marked resolved
       const n = (repo.state.mergeChanges || []).length;
+      if (!baselined && Date.now() - watchedAt < 15000) {
+        baselined = true; lastConflicts = n;
+        if (n) { conflictOpen = true; conflictAt = h.commit; log(`Git: ${n} conflicted file${n === 1 ? '' : 's'} already there when VS Code opened: left alone`); }
+      }
       if (n > 0 && lastConflicts === 0) {
         conflictOpen = true; conflictAt = h.commit; wasConflict = true;
         log(`Git: merge conflict in ${n} file${n === 1 ? '' : 's'}: the incoming robot walks in`);

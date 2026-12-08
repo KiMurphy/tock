@@ -16,7 +16,7 @@ const expect = {
   edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: startWork,startWork,restore,restore,retype'],
   errors: ['paused 15s+: broke', 'syntax error fixed: broke,fixed', 'the robot on the bench blows up', 'quietly put back together'],
   files: ['BUG-1 (1 pts): after you edit 1 file 67% built, after an agent edits 13 files 100% built', 'STORY-2 (13 pts): after you edit 1 file 5% built, after an agent edits 13 files 55% built'],
-  merge: ['your commit: commit', 'clean merge: merged', "pull of a teammate's commit: merged(pull)", 'conflict starts: conflict', 'one file sorted: nothing', 'resolved and committed: conflictResolved', 'another, resolved before committing: conflict,conflictResolved', 'another, then git merge --abort: conflict,conflictAborted', 'your commit again (email in other case): commit'],
+  merge: ['conflicts already there when VS Code opened: nothing', 'your commit: commit', 'clean merge: merged', "pull of a teammate's commit: merged(pull)", 'conflict starts: conflict', 'one file sorted: nothing', 'resolved and committed: conflictResolved', 'another, resolved before committing: conflict,conflictResolved', 'another, then git merge --abort: conflict,conflictAborted', 'your commit again (email in other case): commit'],
   talk: ['first day, normal: chatty', 'after a day, normal: normal', 'set to quiet: quiet', 'set to chatty: chatty', 'first day, set to quiet: quiet'],
   pair: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Story | current PGT-7000'],
   push: ['pull: 1 pushed, 1 nudges', 'push from a terminal: 2 pushed, 2 nudges', 'he asks if the ticket is done'],

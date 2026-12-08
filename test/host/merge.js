@@ -26,6 +26,8 @@ const evs = () => sent.filter((m) => m.type === 'event').map((m) => m.name + (m.
 setTimeout(async () => {
   wv.r({ type: 'ready' }); wv.r({ type: 'wound' });
   wv.r({ type: 'startTicket', id: 'BUG-1', robot: 0 });
+  sent.length = 0; await go('a', [{}]); console.log('conflicts already there when VS Code opened:', evs().join(',') || 'nothing');
+  await go('a', []); sent.length = 0;
   sent.length = 0; await go('b'); console.log('your commit:', evs().join(','));
   sent.length = 0; await go('m1'); console.log('clean merge:', evs().join(','));
   sent.length = 0; await go('p1'); console.log('pull of a teammate\'s commit:', evs().join(','));
