@@ -16,6 +16,7 @@
   mb.className = 'bub'; mb.id = 'mb'; mb.style.transform = 'translate(-50%,-100%)';
   wrap.appendChild(mb);
   let mT = 0, mbBench = false; // mbBench: the wee robot is talking from the bench, not walking
+  let botAt = [84, 66]; // where the robot was last drawn (on the bench, in his hand, being carried), so its bubble follows it
   const rb = document.createElement('div'); // the incoming robot's bubble, in a merge conflict
   rb.className = 'bub'; rb.id = 'rb'; rb.style.transform = 'translate(-50%,-100%)'; rb.style.opacity = 0;
   wrap.appendChild(rb);
@@ -203,7 +204,7 @@
     if (bT > 0 && --bT === 0) bb.style.opacity = 0;
     if (mT > 0) {
       if (mini) { mb.style.fontSize = bb.style.fontSize; place(mb, mini.x + 5, mini.y - 16, true); }
-      else if (mbBench) place(mb, paceX() + 5, 50, true);
+      else if (mbBench) place(mb, botAt[0] + 5, botAt[1] - 16, true);
       if (--mT === 0 || (!mini && !mbBench)) { mb.style.opacity = 0; mT = 0; mbBench = false; }
     }
     if (kT > 0 && --kT === 0) kb.style.opacity = 0;
@@ -478,6 +479,7 @@
     rb.textContent = loc(txt); rb.style.opacity = 1; rT = 34; placeBubbles();
   }
   function hotMini(px, by, h) {
+    botAt = [px, by];
     if (build && broken && h === benchHeat) { // in bits: scattered parts, a bent spring, a wisp of smoke
       const col = TYPES[build.type].c;
       R(px - 4, by - 2, 3, 2, K); R(px - 3, by - 2, 1, 1, col);
@@ -994,10 +996,10 @@
     if (pose === 'tape') { const [tx, ty] = Rr[2]; R(tx - 2, ty - 2, 5, 5, K); R(tx - 1, ty - 1, 3, 3, '#e8d8a8'); R(tx, ty, 1, 1, K); if (f % 2) R(tx - 4, ty + 1, 3, 1, '#e8d8a8'); }
     if (pose === 'frantic' && f % 2 === 0) for (let i = 0; i < 2; i++) parts.push({ x: 84 + rnd(0, 10) + ox, y: 58 + rnd(0, 4), dx: rnd(-1.5, 1.5), dy: rnd(-2, -0.5), l: 4, c: pick(['#f6c84c', '#f6e08a']) });
     if (pose === 'sweep' && f % 2 === 0) parts.push({ x: Rr[2][0] + 4 + ox, y: 64, dx: rnd(0.3, 1), dy: rnd(-0.6, 0), l: 6, c: '#9aa3ad' });
-    if (pose === 'hatchpull' && build) { const [px, py] = L[2]; gilded(build.gold, () => minibot(build.type, px - 5, py + 4, stageOf(), false, t)); x.save(); x.translate(px - 5 - 84, py + 4 - 66); stuckOn(); x.restore(); }
+    if (pose === 'hatchpull' && build) { const [px, py] = L[2]; botAt = [px - 5, py + 4]; gilded(build.gold, () => minibot(build.type, px - 5, py + 4, stageOf(), false, t)); x.save(); x.translate(px - 5 - 84, py + 4 - 66); stuckOn(); x.restore(); }
     if (pose === 'inspect') {
       const k = seq ? seq.f : 20, down = k >= 8 && k < 37;
-      if (build) { const bob = k % 16 < 8 ? 0 : 1; gilded(build.gold, () => minibot(build.type, hx - 2, hy - 1 + bob, stageOf(), false, t)); x.save(); x.translate(hx - 2 - 84, hy - 1 + bob - 66); stuckOn(); x.restore(); }
+      if (build) { const bob = k % 16 < 8 ? 0 : 1; botAt = [hx - 2, hy - 1 + bob]; gilded(build.gold, () => minibot(build.type, hx - 2, hy - 1 + bob, stageOf(), false, t)); x.save(); x.translate(hx - 2 - 84, hy - 1 + bob - 66); stuckOn(); x.restore(); }
       if (down) { // brass loupe flipped down over his right eye; the eye looks enormous through it
         R(81, 23, 11, 11, K); R(82, 22, 9, 13, K); R(82, 24, 9, 9, BR); R(83, 23, 7, 11, BR);
         R(83, 25, 7, 7, '#cfeef2'); R(84, 24, 5, 9, '#cfeef2');
@@ -1107,6 +1109,7 @@
       if (fizzT > 0) { x.translate(t % 2 ? 1 : -1, 0); fizzT--; } // overheating: shaking harder and harder
       if (moving) gilded(build.gold, () => minibot(build.type, 84, 66, stageOf(), true, t));
       else hotMini(84 + (pose === 'sweep' && seq && !(rival && rival.binAt !== undefined) ? Math.round((seq.f / 14) * 30) : 0), 66, benchHeat); // (sweeping the incoming one away leaves yours be)
+      botAt = [px, 66 - hop]; // on the bench (pacing about, during tests)
       if (fizzT > 0) { // glowing red hot, sparks and smoke
         x.globalAlpha = 0.25 + (16 - fizzT) * 0.03; R(82, botTop() - 2, 15, 70 - botTop(), '#ff4a2a'); x.globalAlpha = 1;
         if (t % 2 === 0) parts.push({ x: 84 + rnd(0, 12), y: botTop() + rnd(0, 4), dx: rnd(-1.2, 1.2), dy: rnd(-1.8, -0.5), l: 5, c: pick(['#f6c84c', '#ffffff', '#ff7a3a']) });

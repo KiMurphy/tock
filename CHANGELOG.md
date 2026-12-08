@@ -2,6 +2,7 @@
 
 ## 0.5.4
 
+- The robot's speech bubble follows the robot when he picks it up or carries it.
 - If your place can't be found, he offers the city from your computer's time zone instead, or asks how he should talk.
 
 ## 0.5.3
