@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - A **Chattiness** setting (quiet, normal, chatty) for how often he talks, daydreams and sleep-talks unprompted. New users get the chatty version for their first day.
 - Starting work wakes him up, so winding his key is a morning ritual you can do rather than one you have to.
