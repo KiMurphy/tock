@@ -95,7 +95,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   <section class="card">
     <h2>Tickets</h2>
     <p>Use the bar under the scene, as you would in VS Code. These test the extra cases.</p>
-    <div class="row"><button class="btn ghost" id="branch">Check out a branch with an ID in it</button></div>
+    <div class="row"><button class="btn ghost" id="branch">Check out a branch with an ID in it</button> <button class="btn ghost" id="ondev">Start editing on develop</button> <button class="btn ghost" id="offdev">Back to the ticket's branch</button></div>
   </section>
 
   <section class="card">
@@ -225,6 +225,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   }
 
   let br = 0;
+  $('ondev').onclick = () => { log('Editing on develop: he chalks it up on the board'); ev('branchFlag', { branch: 'develop', wake: wake() }); };
+  $('offdev').onclick = () => { log('Off develop: the ticket goes back up on the board'); ev('branchFlag', { branch: null }); };
   $('branch').onclick = () => { br++; const id = ['PAY-' + (880 + br), 'feature/AB-' + (12 + br)][br % 2]; const key = id.match(/[A-Z][A-Z0-9]+-\d+/)[0]; log('Git: on branch ' + id + ', ticket ' + key); startTicket(key, br % 4); };
 
   document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
@@ -263,7 +265,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
       }
       ev('agent', { on: true, wake: w });
       const was = st.level; st.level = 3; send({ type: 'activity', level: 3, away: false, heat: 0.3 });
-      clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false, quiet: true }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 20000); // (40s in real use; shorter here so you can see him get his breath back)
+      clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false, quiet: true }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 20000); // (15s in real use, or as soon as you type; shorter here so you can see him get his breath back)
       return;
     }
     if (n === 'installOk' || n === 'installBad') { log(b.textContent); ev('installDone', { ok: n === 'installOk' }); return; }

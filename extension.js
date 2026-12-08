@@ -144,7 +144,7 @@ function log(msg) {
 // stored per workspace. Being awake is global: you wind him once a day.
 function getState() {
   const s = ctx.workspaceState.get('workshop.state', null) || {};
-  return { builds: s.builds || {}, current: s.current || null, outside: s.outside || [], branchMap: s.branchMap || {}, done: s.done || [] };
+  return { builds: s.builds || {}, current: s.current || null, outside: s.outside || [], branchMap: s.branchMap || {}, done: s.done || [], flagBranch: s.flagBranch || undefined };
 }
 function setState(s) { updateStatus(s); return ctx.workspaceState.update('workshop.state', s); }
 const isAwake = () => ctx.globalState.get('workshop.awakeDay') === today();
@@ -186,6 +186,7 @@ function sendInit() {
     build: buildMsg(currentBuild(s)),
     crate: crateList(s),
     outside: s.outside,
+    flagBranch: s.flagBranch || null,
     broken,
     weather,
     sun,
@@ -321,12 +322,15 @@ function kindForBranch(name) {
 let currentBranch = null;
 function setCurrent(id, opts) {
   const s = getState();
+  const unflag = !!(opts.fromBar && s.flagBranch); // a ticket from the bar goes up on the board; editing on develop again flags it again
+  if (unflag) delete s.flagBranch;
+  const sameTicket = () => { if (unflag) { setState(s); sendEvent('branchFlag', { branch: null }); } };
   if (opts.fromBar && currentBranch && !isMain(currentBranch) && !ticketRe().test(currentBranch) && s.branchMap[currentBranch] !== id) {
     s.branchMap[currentBranch] = id;
     log(`Paired branch ${currentBranch} with ${id}: checking it out will bring this ticket back`);
-    if (s.current === id && s.builds[id]) { setState(s); return; }
+    if (s.current === id && s.builds[id]) { setState(s); sameTicket(); return; }
   }
-  if (s.current === id && s.builds[id]) return;
+  if (s.current === id && s.builds[id]) { sameTicket(); return; }
   const wasDone = !s.builds[id] && (s.done || []).find((d) => d.id === id);
   if (wasDone) {
     s.done = s.done.filter((d) => d.id !== id);
@@ -430,6 +434,15 @@ function clockOff() {
 // of those changes. A wrong guess means he hammers for a few seconds when he
 // didn't need to, which is fine for a companion.
 const oddSchemes = new Set();
+// You typing, as opposed to an agent writing into an open file: small changes in the file you have in front of
+// you, a couple of them within a few seconds.
+let smallTypedAt = 0;
+function looksTyped(e, now) {
+  const ed = vscode.window.activeTextEditor;
+  if (!ed || ed.document !== e.document || !focused) return false;
+  if (!e.contentChanges.every((c) => c.text.length <= 2 && !c.text.includes('\n') && (!c.range || c.range.start.line === c.range.end.line))) return false;
+  const two = now - smallTypedAt < 3000; smallTypedAt = now; return two;
+}
 function onEdit(e) {
   const doc = e.document;
   if (!['file', 'untitled', 'vscode-notebook-cell'].includes(doc.uri.scheme)) {
@@ -452,6 +465,8 @@ function onEdit(e) {
     if (p !== null) log(`New file for this ticket (${String(doc.uri.path || doc.uri.toString()).split('/').pop()}): the robot is now about ${builtPct(p)}% built`);
   }
 
+  if (looksTyped(e, now) && agentOn) { agentOn = false; agentBurst = 0; agentUntil = 0; agentFiles.clear(); log("Agent: you're typing again, so that run is over"); sendEvent('agent', { on: false }); }
+  flagBranchIfMain();
   const uri = doc.uri.toString();
   // Errors already in a file before you touched it don't count: note them the first time you edit it
   if (!baseline.has(uri)) baseline.set(uri, new Set(errorsIn(doc.uri).map(errKey)));
@@ -597,7 +612,7 @@ function checkAgent(now) {
   const recentTyping = edits.some((t) => now - t < 60000);
   const looksLikeAgent = agentFiles.size >= 2 || (agentFiles.size === 1 && !recentTyping);
   if (fresh.length && looksLikeAgent) {
-    agentUntil = now + 40000; // done 40 seconds after its last change: agents usually finish and wait for you
+    agentUntil = now + 15000; // done 15 seconds after its last change (or as soon as you type): if it carries on, he just picks back up
     agentBurst += fresh.length;
     let p = null;
     for (const u of fresh) { const q = touchFile(u); if (q !== null) p = q; }
@@ -608,7 +623,25 @@ function checkAgent(now) {
 }
 
 // ---------- git ----------
+// Editing on develop/main/master: he chalks the branch up on the board, with an exclamation mark. Only on the
+// first edit there, since checking it out just to pull or branch off is normal. The robot keeps building
+// (plenty of people start on develop and branch later). Leaving for any other branch puts the ticket back up.
+function flagBranchIfMain() {
+  if (!currentBranch || !isMain(currentBranch)) return;
+  const s = getState();
+  if (s.flagBranch === currentBranch) return;
+  s.flagBranch = currentBranch; setState(s);
+  log(`Editing on ${currentBranch}: he chalks it up on the board`);
+  sendEvent('branchFlag', { branch: currentBranch });
+}
 function onBranch(name) {
+  const before = getState(), flagged = before.flagBranch, wasCurrent = before.current;
+  onBranchInner(name);
+  if (!flagged || flagged === name) return;
+  const s = getState(); delete s.flagBranch; setState(s);
+  if (s.current === wasCurrent) { log(`Off ${flagged}: the ticket goes back up on the board`); sendEvent('branchFlag', { branch: null }); }
+}
+function onBranchInner(name) {
   lastBranchChange = Date.now();
   if (!name) { log('Git: detached HEAD, ignoring'); return; }
   currentBranch = name;

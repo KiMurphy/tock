@@ -51,7 +51,7 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | In VS Code | In the workshop |
 |---|---|
 | Editing | Thinking → pottering (slow tinkering, muttering, picking up parts) → working (tools, feeding parts, the loupe, trips to the furnace, steam and oily sweat) → in the zone after about 5 minutes of steady work, or a minute of very heavy editing |
-| An AI agent changing files (several files changing on disk that you weren't typing in, not counting while tests or installs are running, or their output folders) | He stops dead and picks up a signal on his antenna, then goes straight to hard work, or the zone for a big batch; each file moves the robot on, and he has opinions about it (the kettle suspects you just applied a stash) |
+| An AI agent changing files (several files changing on disk that you weren't typing in, not counting while tests or installs are running, or their output folders) | He stops dead and picks up a signal on his antenna, then goes straight to hard work, or the zone for a big batch, until 15 seconds after the last change or as soon as you start typing again; each file moves the robot on, and he has opinions about it (the kettle suspects you just applied a stash) |
 | A commit | A stamp, then a calm moment to admire the robot (a commit also ends an agent burst) |
 | A merge conflict (git has conflicted files) | Git's merge happens in a glowing orb on the bench and comes out as two robots: yours and the incoming version. They argue and butt heads while he sweats over it. Resolve it and he squashes them into one, stitched down the middle; abandon the merge and the incoming one leaves (or gets swept into the bin, sulking) |
 | A clean merge, or pulling the team's work | A quick word, and no progress on your robot: it isn't your work |
@@ -64,6 +64,7 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | Several test runs at once (in different terminals) | One lot of nerves, and one result once the last finishes: a fail if any of them failed |
 | An install (npm, pnpm, yarn, bun, pip, poetry, uv, `playwright install`, cargo, go, dotnet restore, bundle, composer, brew) | Parcels arrive at the door and pile up while it runs; he unpacks them when it finishes. If it fails, the top one bursts |
 | Deleting a ticket's branch locally | That robot leaves |
+| Editing on develop, main or master | He rubs the ticket off the board and chalks up the branch with a "!". The kettle may ask who needs a branching strategy. The robot keeps building, and the ticket goes back up when you switch to another branch |
 | A long stretch without a break | The kettle steams more and more, then offers a cuppa. Click the kettle or **Tea break** to take it |
 | A while thinking | His mind wanders: thinking noises, affirmations, nodding off, doomscrolling, selfies, buttons he shouldn't press |
 | The real weather (Glasgow by default) | Weather in the window |
@@ -74,7 +75,7 @@ Click him for a wee dance.
 
 ### Tickets in detail
 
-Use the bar under the scene: type your ticket ID, pick the kind of job (Story, Bug, Subtask, Spike or Chore: each builds a different robot), optionally the story points, and press **Start**. How fast the robot comes together depends on three things, each scaled to the size of the job: time spent working (a bug is quicker than a story), commits (each moves it on by its share), and files changed (each new file you or an agent change on the ticket moves it on by its share, so a one-point bug is nearly built after a file or two). Story points, if you give them, set all three. He walks to the blackboard, picks up the chalk and writes the ID up, then starts building. It stays on the bench whatever branch you're on.
+Use the bar under the scene: type your ticket ID, pick the kind of job (Story, Bug, Subtask, Spike or Chore: each builds a different robot), optionally the story points, and press **Start**. How fast the robot comes together depends on three things, each scaled to the size of the job: time spent working (a bug is quicker than a story), commits (each moves it on by its share), and files changed (each new file you or an agent change on the ticket moves it on by its share, so a one-point bug is nearly built after a file or two). Story points, if you give them, set all three. He walks to the blackboard, picks up the chalk and writes the ID up, then starts building. It stays on the bench whatever branch you're on (on develop, main or master he chalks the branch up instead once you start editing, as a reminder).
 
 Press **Done** when the ticket's finished: he winds the robot's key, it celebrates and heads out the door, and he has a dance (a story gets a disco). The **Working on** dropdown lets you switch between tickets exactly as you left them (the others wait in the crate by the furnace), and **New robot…** starts another. Your last five finished tickets are listed under **Done**: pick one to reopen it, and that robot comes back in through the door. **Edit** corrects the current ticket's kind of job or points.
 

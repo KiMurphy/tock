@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.10
+
+- Editing on develop, main or master: he rubs the ticket off the board and chalks up the branch with a "!", and the kettle may ask who needs a branching strategy. Only once you start editing there, since checking it out to pull or branch off is normal. The robot keeps building, and the ticket goes back up when you switch to another branch.
+- An AI agent's run ends as soon as you start typing again, and otherwise 15 seconds after its last change (was 40). Writing into an open file doesn't count as you typing.
+
 ## 0.5.9
 
 - Installs get their own moment: parcels arrive at the door and pile up while it runs. He unpacks them when it's done, and the top one bursts if it fails. `npx playwright install` and `pip install pytest` count as installs, not test runs.

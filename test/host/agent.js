@@ -35,6 +35,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const act = sent.filter((m) => m.type === 'activity').map((m) => m.level);
   console.log('agent events:', ev.join(','), '| activity levels sent:', act.join(','));
   console.log(logs.filter((l) => /Agent|Activity/.test(l)).join('\n'));
+  // an agent writing into the open file doesn't end it; you typing there does
+  const open = { uri: U('/w/src/feature/file1.ts'), isDirty: true };
+  fire('edit', { document: open, contentChanges: [{ text: 'const a = 1;\nconst b = 2;\n', range: { start: { line: 1 }, end: { line: 1 } } }] });
+  vscode.window.activeTextEditor = { document: open };
+  fire('edit', { document: open, contentChanges: [{ text: 'const c = 3;\n', range: { start: { line: 4 }, end: { line: 4 } } }] });
+  console.log('agent writing in the open file:', logs.some((l) => /typing again/.test(l)) ? 'ended (wrong)' : 'still on');
+  fire('edit', { document: open, contentChanges: [{ text: 'x', range: { start: { line: 2 }, end: { line: 2 } } }] });
+  fire('edit', { document: open, contentChanges: [{ text: 'y', range: { start: { line: 2 }, end: { line: 2 } } }] });
+  console.log('you typing:', logs.some((l) => /typing again/.test(l)) ? 'ended' : 'still on (wrong)');
   // a checkout: files change right after a branch switch -> ignored
   process.exit(0);
 })();

@@ -10,8 +10,9 @@ const fs = require('fs');
 
 const root = path.join(__dirname, '..');
 const expect = {
+  branchflag: ['checkout develop: nothing', 'edit on develop: develop\n', 'then main: develop, back, main', 'back to the ticket: develop, back, main, back'],
   installs: ['after one of two runs: testStart\n', 'two test runs: testStart, fail', 'installs: installStart, installDone(ok), installStart, installDone(failed)', 'agent seen: no', '"npx playwright install" started: parcels arriving'],
-  agent: ['agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],
+  agent: ['agent writing in the open file: still on', 'you typing: ended', 'agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],
   clockoff: ['panel reopened after clocking off: awake false | clockedOff true', 'next day: clockedOff false'],
   commit: ['New ticket STORY-1', 'the robot is now about 17% built', 'the robot is now about 31% built'],
   edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: startWork,startWork,restore,restore,retype'],

@@ -562,12 +562,14 @@
     S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101101111101', X: '101101010101101',
     Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
     4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
-    '-': '000000111000000', _: '000000000000111', '/': '001001010100100', '#': '101111101111101', '.': '000000000000010', ':': '000010000010000',
+    '!': '010010010000010', '-': '000000111000000', _: '000000000000111', '/': '001001010100100', '#': '101111101111101', '.': '000000000000010', ':': '000010000010000',
   };
   // a little narrower than the pegboard above it, and centred under it
   const BOARD = { x: 21, y: 34, w: 36, h: 15, cx: 38 };
   const MAXCH = 16; // up to 8 a line, two lines
   const chalkText = (s) => String(s || '').toUpperCase().slice(0, MAXCH);
+  let boardBranch = null; // editing on develop/main/master: that's what's chalked up, with a "!", instead of the ticket
+  const boardWant = () => (boardBranch ? chalkText(boardBranch.slice(0, MAXCH - 1) + '!') : build && build.label ? chalkText(build.label) : '');
   const textW = (n) => Math.max(0, n * 4 - 1);
   // Where each chalk letter goes. Long IDs wrap to a second line, at a dash if there is one.
   function layout(text) {
@@ -1563,7 +1565,7 @@
     if (!seq) {
       // whatever was interrupted, the board settles to show the current ticket (or nothing)
       writing = false; boardHeld = null;
-      const want = build && build.label ? chalkText(build.label) : '';
+      const want = boardWant();
       const wantN = layout(want).length;
       if (boardText !== want || boardN !== wantN) { boardText = want; boardN = wantN; }
       pose = basePose();
@@ -1783,6 +1785,22 @@
         } },
       ]);
     },
+    branchFlag(m) { // editing on develop/main/master (m.branch), or back off it (null)
+      if (awake && (seq || react)) { // busy: he does it once he's free, rather than the board just changing
+        pendingEvents = pendingEvents.filter((q) => q.name !== 'branchFlag'); pendingEvents.push({ name: 'branchFlag', branch: m.branch || null }); return;
+      }
+      boardBranch = m.branch || null;
+      const want = boardWant();
+      if (boardText === want) return;
+      if (!awake) { boardText = want; boardN = layout(want).length; return; }
+      const steps = boardText ? boardSteps(boardText, true, null, !!want) : [];
+      const br = boardBranch;
+      if (br) steps.push(...boardSteps(want, false, () => {
+        if (Math.random() < 0.75) setTimeout(() => { if (boardBranch === br) say('kettle', pickNew(['Who needs a branching strategy?', `You know you're on ${br}, right?`], 'branchquip'), 28); }, 1200);
+      }));
+      else if (want) steps.push(...boardSteps(want, false, () => say('bot', 'Back to ' + want + '.', 26)));
+      run(steps);
+    },
     installStart() { // the first of any installs running: deliveries
       installing = true; installNagged = false; unpackFrom = -1;
       if (!parcels.length) { addParcel(); nextParcel = t + 24; }
@@ -1940,6 +1958,7 @@
   // on first, so the bench always matches what the extension thinks.
   function settle() { if (pendingTake) applyTicket(pendingTake); }
   function takeTicket(m, isNew) {
+    boardBranch = null;
     if (build) { puff = 10; build = null; }
     pendingTake = m;
     if (!awake) { applyTicket(m); boardText = chalkText(m.label); boardN = layout(m.label).length; return; }
@@ -2090,7 +2109,8 @@
         windsNeeded = pick([1, 2, 2, 3]); hintT = m.clockedOff ? 0 : seen ? 30 : 200; // no good morning after you've clocked off
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
         crate = m.crate || []; pendingEvents = []; pendingTake = null; broken = !!m.broken;
-        boardText = build && build.label ? chalkText(build.label) : ''; boardN = layout(boardText).length;
+        boardBranch = m.flagBranch || null;
+        boardText = boardWant(); boardN = layout(boardText).length;
         outside = (m.outside || []).slice(-5).map((ti, i) => ({ t: ti, x: WX + 4 + i * 7, v: (i % 2 ? 0.3 : -0.3), hop: 0 }));
         if (m.weather) weather = m.weather;
         if (m.sun) sun = m.sun;
