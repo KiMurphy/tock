@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- During a merge conflict: no daydreams; the robots only bicker while you're not typing, and while you type he just works.
+- The robots' speech bubbles have tails pointing at whichever one is talking.
+
 ## 0.5.2
 
 - Fixed a phantom merge conflict: an incoming robot could appear on its own just after the panel opened.

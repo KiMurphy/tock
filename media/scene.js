@@ -13,11 +13,11 @@
   const bb = document.getElementById('bb');
   const kb = document.getElementById('kb');
   const mb = document.createElement('div');
-  mb.className = 'bub'; mb.style.transform = 'translate(-50%,-100%)';
+  mb.className = 'bub'; mb.id = 'mb'; mb.style.transform = 'translate(-50%,-100%)';
   wrap.appendChild(mb);
   let mT = 0, mbBench = false; // mbBench: the wee robot is talking from the bench, not walking
   const rb = document.createElement('div'); // the incoming robot's bubble, in a merge conflict
-  rb.className = 'bub'; rb.style.transform = 'translate(-50%,-100%)'; rb.style.opacity = 0;
+  rb.className = 'bub'; rb.id = 'rb'; rb.style.transform = 'translate(-50%,-100%)'; rb.style.opacity = 0;
   wrap.appendChild(rb);
   let rT = 0, binTalk = false; // binTalk: the incoming robot's bubble comes from the bin
 
@@ -180,6 +180,7 @@
   function aimTail(el) { // the bubble's wee tail sits under whoever is talking
     const W = wrap.clientWidth, w = el.offsetWidth, sx = (+el.dataset.aim / 160) * W - el.offsetLeft;
     el.style.setProperty('--tx', Math.max(14, Math.min(w - 14, sx)) + 'px');
+    el.dataset.side = sx < w / 2 ? 'l' : 'r'; // which way the tail leans (the robots' bubbles use it)
   }
   function placeBubbles() {
     place(bb, (awake ? 80 : 102) + ox, awake ? 12 : 34, true, (awake ? 73 : 102) + ox); // tail lands left of his antenna, so it's him talking, not it
@@ -1380,14 +1381,15 @@
     }
 
     // a merge conflict sitting there: the two robots go at it again now and then, or he gets confused
-    if (rival && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) {
+    if (rival && act === 0 && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) { // only while you're not typing: typing, he just works
       nextBicker = t + gap(700, 1200);
       if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
       else bicker(true);
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini) {
-      if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
+      if (rival) { /* a conflict on the bench: no daydreams, the two robots have the floor */ }
+      else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
         const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate']) : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock']);
@@ -1448,7 +1450,7 @@
         }
         else if ((act === 1 || act === 2) && t > nextSwap) { nextSwap = t + Math.floor(rnd(500, 1100)); swapTool(); }
         else if (act === 1 && t > nextBin) { nextBin = t + Math.floor(rnd(350, 800)); fetchPart(); }
-        else if (act === 1 && t > nextChat) { // muttering to himself while he potters
+        else if (act === 1 && !rival && t > nextChat) { // muttering to himself while he potters
           nextChat = t + gap(1500, 3000);
           const line = pickNew(['What am I making again?', 'Is it time for a break yet?', 'Is this right?', 'Was that bit always there?', 'Righto.', 'Slow is fast and fast is smooth... or something.']);
           say('bot', line, 26);
