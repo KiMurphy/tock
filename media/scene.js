@@ -182,8 +182,10 @@
       ['Right. ~~Tock~~ Talk is cheap.', "Oh, he's actually doing something."],
       ["Shareholders won't believe how much value I'm creating.", 'Corporate shill.'],
       ['Time to smash my KPIs.', 'Corporate shill.'],
+      ['Tock the wind-up tinkerer is on the case!', 'Wind-up merchant, more like.'],
     ];
     const line = pickNew(pairs.map((p) => p[0])), reply = pairs.find((p) => p[0] === line)[1];
+    if (line.startsWith('Tock the wind-up')) run([{ n: 30, pose: 'flex' }, { n: 4, pose: 'idle' }]); // the heroic bit, biceps and all
     say('bot', line, 30);
     setTimeout(() => say('kettle', reply, 24), 3200);
   }
@@ -971,6 +973,7 @@
     if (pose === 'content') L = [[64, 44], [66, 52], [78, 52]];
     if (pose === 'pin') L = [[64, 44], [48, 38], [32, 47]];
     if (pose === 'oiled') { L = [[64, 44], [60, 54], [64, 60]]; Rr = [[96, 44], [100, 54], [96, 60]]; }
+    if (pose === 'flex') { L = [[64, 44], [51, 43], [53, 31]]; Rr = [[96, 44], [109, 43], [107, 31]]; } // double biceps
     if (pose === 'yawn' || pose === 'stretch') { L = [[64, 44], [54, 32], [52, 20]]; Rr = [[96, 44], [106, 32], [108, 20]]; }
     if (pose === 'oil') { L = [[64, 44], [54, 36], [50, 28]]; Rr = [[96, 44], [92, 58], [76, 58]]; }
     if (pose === 'oilswap') { L = [[64, 44], [68, 56], [78, 60]]; Rr = [[96, 44], [92, 56], [82, 60]]; }
@@ -1065,6 +1068,15 @@
       x.restore();
     }
     limb(L); limb(Rr);
+    if (pose === 'flex') { // robot biceps: they pop up in two clicks, with a wee shine
+      const ff = Math.min(f, 24), r = ff < 6 ? 0 : ff < 10 ? 2 : 3 + (f % 12 < 6 ? 0 : 1);
+      if (r) [[57, 40], [103, 40]].forEach(([bx, by]) => {
+        x.fillStyle = K; x.beginPath(); x.arc(bx, by, r + 1, 0, Math.PI * 2); x.fill();
+        x.fillStyle = BR; x.beginPath(); x.arc(bx, by, r, 0, Math.PI * 2); x.fill();
+        R(bx - 1, by - r + 1, 1, 1, '#fff4c0');
+        if (r >= 3 && f % 12 < 2) { R(bx - r - 3, by - r - 1, 1, 2, '#fff4c0'); R(bx + r + 2, by - r - 1, 1, 2, '#fff4c0'); }
+      });
+    }
     const [hx, hy] = Rr[2];
     if (hasTool && busy) workTool(hx, hy, f, per);
     else if (hasTool && pose === 'potter') workTool(hx, hy, f % 30 < 8 ? f : 1, 8);
@@ -2230,7 +2242,7 @@
   }
 
   const MUMBLES = ['*snrk*', 'Five more minutes…', 'Mmmf.', 'Just resting my eyes.', '*whirr*… no.', 'Is it morning already?', 'Are you winding me up?'];
-  const NUDGES = ['Give it another turn.', "He's a heavy sleeper, that one.", 'Go on, once more.', 'Nearly there.', 'Wind-up merchant.'];
+  const NUDGES = ['Give it another turn.', "He's a heavy sleeper, that one.", 'Go on, once more.', 'Nearly there.'];
   const MORNINGS = ['Right then.', 'Morning.', 'Aye, aye.', 'Up and at it.', 'Where was I?'];
   function windUp() {
     if (awake || wakeT > 0 || keySpin > 0) return;
@@ -2244,8 +2256,7 @@
     if (Math.random() < 0.6) say('bot', pickNew(MUMBLES), 18);
     else if (Math.random() < 0.6) setTimeout(() => {
       if (awake) return;
-      const nudge = pickNew(NUDGES); say('kettle', nudge, 24);
-      if (nudge === 'Wind-up merchant.' && Math.random() < 0.5) setTimeout(() => { if (!awake) say('bot', '...Wind-up tinkerer.', 22); }, 1600); // he's not having that
+      say('kettle', pickNew(NUDGES), 24);
     }, 700);
   }
 
@@ -2314,7 +2325,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); } // jump the kettle's fuss on (tests only)
+  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); } // jump the kettle's fuss on (tests only)
   if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.

@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.1.4
+
+- A new way of getting back to work: "Tock the wind-up tinkerer is on the case!", biceps and all. The kettle has a view.
+
 ## 1.1.3
 
-- His mumbles while you wind him up don't repeat so soon (and one asks if you're winding him up), and he has a word to say about being called a wind-up merchant.
+- His mumbles while you wind him up don't repeat so soon, and one asks if you're winding him up.
 
 ## 1.1.2
 
