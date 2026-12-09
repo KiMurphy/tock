@@ -812,7 +812,7 @@
     if (!awake) return 0;
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     if (mins < coreEnd) return 0;
-    const pulse = calm() ? 0.6 : Math.pow(0.5 + 0.5 * Math.sin(t * 0.12), 1.5); // all the way down to nothing between swells (calm: a steady glow)
+    const pulse = calm() ? 0.6 : Math.pow(0.5 + 0.5 * Math.sin(t * 0.08), 1.5); // one slow swell every eight seconds or so, all the way down to nothing between (calm: a steady glow)
     return (mins >= lateAfter ? 0.6 : 0.32) * pulse;
   }
   function wallClock() {
