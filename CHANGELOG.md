@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.9
+
+- Builds: hard hat, hi-vis and a clipboard while the robot goes through its inspection. A failed build turns his antenna into a flashing amber beacon and puts traffic cones round the robot (and one on its head) until a build passes.
+- Starting your app (`npm run dev`, `npm start` and the like): "It's alive!", with lightning.
+- A commit that clears out a lot of code, or one with a very long message, gets a remark.
+- Three failed test runs in a row: hard hat on until they pass. Passing first time makes him suspicious.
+- New thinking moments: a rubber duck and the docs, both out of his chest hatch; too many tabs; and a few more lines for him and the kettle.
+- December selfies are "Sleigh!", never "Slay!".
+- New settings: `tock.buildCommandPattern` and `tock.runCommandPattern`.
+
 ## 1.3.8
 
 - Days of the week. Monday mornings and Fridays get a word from him and a reply from the kettle, once a day. Push on a Friday afternoon and the kettle has views, especially if it's straight to main. Clocking off on a Friday is the end of the week.

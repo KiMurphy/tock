@@ -118,6 +118,7 @@
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
+  let site = null, cones = false, beaconAt = -1e9, hardHat = false, failStreak = 0, paperAt = -1e9; // builds: hard hat, hi-vis, clipboard; failed: beacon, cones
   let forceThink = null, goldNext = false, shineUntil = 0, sigUntil = 0, sigDir = 1, agentOffAt = -1e9; // preview page only: play a chosen thinking moment
   let thinkSince = 0, nextGetGoing = 0; // when this thinking spell began; when he may next remark on getting going
   let fizzT = 0, toolSpot = 'right', toolShown = false, firstThink = true, nextDaydream = 200, testing = false, testSince = 0, nextNerves = 0, calmUntil = 0, robotHop = 0, nextAgentLine = 0, nextDream = Math.floor(rnd(50, 300)), discoT = 0, goldUntil = 0, fixing = false, binBits = 0, gone = false, sweepK = 0, tapedUntil = 0, lastFix = -1, nextMutter = 0, boom = 0, nextForge = 900, nextChat = 600, broken = false, nextLook = 300, nextSwap = 0, nextBin = 0, nextIdle = 0, hintT = 200, heldPart = 0;
@@ -886,6 +887,7 @@
       if (pose === 'seat' && seq && seq.f < 14) R(front < 0 ? cx - 11 : cx + 4, 32, 7, 4, K); // mouth open for the marshmallow
       else R(front < 0 ? cx - 10 : cx + 4, 33, 6, 2, BD);
       costumeHead(cx, front, true);
+      if (hatOn()) hardHatOn(cx, true);
     }
     let A = [[cx, 44], [cx - front * 2, 54], [cx + (walking ? (st ? -4 : 4) : 0), 62]];
     if (pose === 'sreach') A = [[cx, 44], [cx + front * 6, 32], [cx + front * 10, 16]];
@@ -1005,7 +1007,13 @@
     if (pose === 'pin') L = [[64, 44], [48, 38], [32, 47]];
     if (pose === 'oiled') { L = [[64, 44], [60, 54], [64, 60]]; Rr = [[96, 44], [100, 54], [96, 60]]; }
     if (pose === 'awe') { L = [[64, 44], [55, 33], [52, 22]]; Rr = [[96, 44], [105, 33], [108, 22]]; } // hands up, at the sight of it
+    if (pose === 'alive') { const j = f % 4 < 2 ? 0 : 1; L = [[64, 44], [54, 34 + j], [50, 24 - j]]; Rr = [[96, 44], [106, 34 - j], [110, 24 + j]]; } // arms flung up, trembling with it
     if (pose === 'popper') { L = [[64, 44], [62, 52], [70, 50]]; Rr = [[96, 44], [104, 36], [104, 26]]; } // a party popper held up
+    if (pose === 'duck') { L = [[64, 44], [62, 52], [72, 46]]; Rr = [[96, 44], [100, 54], [96 + (f % 10 < 5 ? 0 : 2), 48]]; } // the duck on his left hand, the other one explaining
+    if (pose === 'book' || pose === 'bookopen') { L = [[64, 44], [64, 52], [72, 50]]; Rr = [[96, 44], [96, 52], [88, 50]]; }
+    if (pose === 'clipboard') { L = [[64, 44], [64, 52], [72, 50]]; const tick = f % 40 < 6; Rr = [[96, 44], [96, 52], [tick ? 78 + (f % 2) : 84, tick ? 48 : 50]]; } // clipboard up, pen at the ready
+    if (pose === 'armful') { L = [[64, 44], [64, 52], [74, 50]]; Rr = [[96, 44], [96, 52], [88, 50]]; }
+    if (pose === 'tip') { const k = seq ? Math.min(1, seq.f / 6) : 1; L = [[64, 44], [70, 48], [Math.round(78 + k * 16), Math.round(48 - k * 4)]]; Rr = [[96, 44], [104, 46], [Math.round(98 + k * 10), Math.round(48 - k * 6)]]; } // over to the right, and out it goes
     if (pose === 'flex') { // arms straight out, then up into a double biceps
       if (f < 6) { L = [[64, 44], [52, 44], [42, 44]]; Rr = [[96, 44], [108, 44], [118, 44]]; }
       else { L = [[64, 44], [51, 44], [52, 31]]; Rr = [[96, 44], [109, 44], [108, 31]]; }
@@ -1018,7 +1026,7 @@
     if (pose === 'whistle') { L = [[64, 44], [62, 56], [70, 64]]; Rr = [[96, 44], [98, 56], [90, 64]]; x.translate(0, f % 10 < 5 ? 0 : 1); }
     if (pose === 'droop') { L = [[64, 46], [60, 58], [62, 64]]; Rr = [[96, 46], [100, 58], [98, 64]]; x.translate(0, 2); }
     R(63, 39, 34, 29, K); R(64, 40, 32, 27, BR); R(65, 41, 3, 25, BL);
-    if (santaNow()) santaSuit(64, 32, 40, 27, true); else [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD));
+    if (site && awake) hiVis(); else if (santaNow()) santaSuit(64, 32, 40, 27, true); else [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD));
 
     const busy = pose === 'work';
     const cl = pose === 'dance' ? ['#f6c84c', '#e85a4a', '#7fd6e0', '#9cc07a'][f % 4]
@@ -1056,7 +1064,8 @@
       R(80, 17, 1, 5, K); // a mirror ball on the end of his antenna
       R(77, 9, 7, 8, K); R(76, 10, 9, 6, K); R(77, 10, 7, 6, '#b8c0c8'); R(78, 9 + 1, 5, 6, '#b8c0c8');
       for (let i = 0; i < 6; i++) { const fx = 77 + ((i * 3 + Math.floor(f / 2)) % 7), fy = 10 + ((i * 5 + Math.floor(f / 3)) % 6); R(fx, fy, 1, 1, ['#ffffff', '#9fe6ff', '#ff9ad5', '#e8eef2'][(i + f) % 4]); }
-    } else { if (!festive().xmas) { R(79, 15, 3, 3, K); R(80, 16, 1, 1, pose === 'alarm' ? '#e85a4a' : GL); } R(80, 18, 1, 4, K); } // (in December the star or the hat's bobble sits where the knob would be)
+    } else if (beaconOn()) { R(80, 18, 1, 4, K); if (!hatOn()) beacon(80, 12); } // on a failed build his antenna's a flashing amber beacon (on top of the hard hat, if it's on)
+    else { if (!festive().xmas) { R(79, 15, 3, 3, K); R(80, 16, 1, 1, pose === 'alarm' ? '#e85a4a' : GL); } R(80, 18, 1, 4, K); } // (in December the star or the hat's bobble sits where the knob would be)
     if (awake && t < sigUntil) signalArcs(pose === 'think' ? 11 : 16, pose === 'think' ? 8 : 3, sigDir);
     R(67, 21, 26, 18, K); R(68, 22, 24, 16, BR); R(69, 23, 3, 14, BL);
     let lx = look, ly = busy ? 1 : pose === 'reachUp' ? -1 : 0;
@@ -1074,6 +1083,10 @@
     if (pose === 'anxious') { lx = Math.max(-2, Math.min(2, Math.round((paceX() - 84) / 5))); ly = 1; } // following the robot about
     if (pose === 'admire') { lx = 1; ly = 1; }
     if (pose === 'inspect') { lx = 1; ly = 0; }
+    if (pose === 'duck') { lx = -2; ly = 1; }
+    if (pose === 'book' || pose === 'bookopen' || pose === 'armful') { lx = 0; ly = 2; }
+    if (pose === 'clipboard') { const up = f % 40 >= 6; lx = up ? 1 : -1; ly = up ? 1 : 2; } // at the robot, then down at the list
+    if (pose === 'tip') { lx = 2; ly = 1; }
     if (pose === 'yawn') { R(72, 29, 4, 1, K); R(84, 29, 4, 1, K); R(76, 31, 8, 6, K); R(77, 32, 6, 4, '#5a2a2a'); }
     else if (pose === 'stretch' || pose === 'oil' || pose === 'oilR' || pose === 'oilswap' || pose === 'wipe') { [[72, 28], [73, 27], [74, 27], [75, 28], [84, 28], [85, 27], [86, 27], [87, 28]].forEach(([a, b]) => R(a, b, 1, 1, K)); R(77, 33, 6, 1, K); }
     else if (pose === 'whistle') { R(73, 27, 4, 3, GL); R(85, 27, 4, 3, GL); R(79, 32, 3, 3, K); R(80, 33, 1, 1, '#5a2a2a'); }
@@ -1092,6 +1105,11 @@
     else if (pose === 'selfie') { [[72, 28], [73, 27], [74, 27], [75, 28], [84, 28], [85, 27], [86, 27], [87, 28]].forEach(([a, b]) => R(a, b, 1, 1, K)); R(76, 32, 8, 3, K); R(77, 32, 6, 1, '#ffffff'); }
     else if (pose === 'freeze' || pose === 'haywire') { R(72, 26, 4, 4, '#ffffff'); R(84, 26, 4, 4, '#ffffff'); R(73, 27, 2, 2, K); R(85, 27, 2, 2, K); R(78, 33, 4, 1, K); }
     else if (pose === 'signal') { R(72, 26, 4, 4, '#ffffff'); R(84, 26, 4, 4, '#ffffff'); R(73, 26, 2, 1, K); R(85, 26, 2, 1, K); R(78, 33, 4, 1, K); } // glazed, eyes rolled up to the antenna
+    else if (pose === 'alive') { // demented: one eye wide, one screwed up, a manic grin
+      R(70, 24, 7, 7, '#ffffff'); R(72 + (f % 6 < 3 ? 0 : 1), 26, 3, 3, K);
+      R(84, 27, 5, 2, '#ffffff'); R(85, 27, 2, 2, K); R(83, 25, 7, 1, K); // the brow down hard on that side
+      R(75, 32, 11, 4, K); R(76, 32, 9, 1, '#ffffff'); R(76, 35, 9, 1, '#ffffff'); [78, 81, 84].forEach((a) => R(a, 33, 1, 2, '#ffffff'));
+    }
     else if (pose === 'alarm') { R(71, 25, 6, 5, '#ffffff'); R(83, 25, 6, 5, '#ffffff'); R(73, 27, 2, 2, K); R(85, 27, 2, 2, K); R(77, 33, 6, 2, K); }
     else if (['wave', 'dance', 'cheer', 'content', 'oiled'].includes(pose)) { [[72, 28], [73, 27], [74, 27], [75, 28], [84, 28], [85, 27], [86, 27], [87, 28]].forEach(([a, b]) => R(a, b, 1, 1, K)); R(77, 33, 6, 1, K); }
     else {
@@ -1100,6 +1118,8 @@
       R(76, 33, 8, 2, BD); [77, 79, 81, 83].forEach((a) => R(a, 33, 1, 2, K));
     }
     costumeHead(80, 0, pose !== 'think' && pose !== 'signal' && discoT <= 0 && !(douse && douse.by === 'sprinkler'));
+    if (pose === 'alive' && !calm()) lightning(80, 14);
+    if (hatOn()) hardHatOn(80, pose !== 'think' && pose !== 'signal' && discoT <= 0 && !(douse && douse.by === 'sprinkler'));
     if (haywire) {
       const hc = x; x = keepCtx;
       hc.globalCompositeOperation = 'source-atop'; hc.globalAlpha = 0.45; hc.fillStyle = hwCol; hc.fillRect(0, 0, 160, 100); hc.globalAlpha = 1; hc.globalCompositeOperation = 'source-over';
@@ -1117,6 +1137,29 @@
       R(103, 26, 3, 1, K);
       if (!fired) R(104, 27, 1, 4, '#e8e6dc'); // the string
       else if (t - popped < 4) { R(106, 15, 3, 3, '#ffffff'); R(108, 13, 2, 2, '#ffd23a'); } // bang
+    }
+    if (pose === 'duck') { // a rubber duck, facing him
+      const dx = 69, dy = 39;
+      R(dx - 1, dy + 3, 9, 5, K); R(dx + 4, dy - 1, 5, 5, K);
+      R(dx, dy + 4, 7, 3, '#f6d03a'); R(dx + 5, dy, 3, 3, '#f6d03a'); R(dx, dy + 4, 2, 1, '#fff0a0');
+      R(dx + 8, dy + 1, 2, 1, '#e8742a'); R(dx + 6, dy + 1, 1, 1, K); // beak, eye
+    }
+    if (pose === 'book') { // shut: thick, brown, a gold title nobody's read
+      R(70, 40, 20, 13, K); R(71, 41, 18, 11, '#7a3a2a'); R(71, 41, 2, 11, '#5a2a1e'); R(76, 44, 10, 1, '#d8b04a'); R(77, 46, 8, 1, '#d8b04a');
+      R(71, 51, 18, 1, '#f3ead2');
+    }
+    if (pose === 'bookopen') { // open: two pages of very small print
+      R(64, 41, 32, 12, K); R(65, 42, 14, 10, '#f3ead2'); R(81, 42, 14, 10, '#f3ead2'); R(79, 42, 2, 10, '#c8c0a8');
+      for (let yy = 44; yy < 51; yy += 2) { R(66, yy, 12, 1, '#a8a090'); R(82, yy, 12 - ((yy * 7) % 5), 1, '#a8a090'); }
+    }
+    if (pose === 'clipboard') { // board, paper, clip, and a tick for each check so far
+      R(68, 42, 12, 15, K); R(69, 43, 10, 13, '#a07a52'); R(70, 45, 8, 10, '#f3ead2'); R(71, 41, 6, 3, K); R(72, 42, 4, 1, '#9aa3ad');
+      const done = site ? Math.min(4, Math.floor((t - site.at) / 40)) : 4;
+      for (let i = 0; i < 4; i++) { R(71, 47 + i * 2, 4, 1, '#9aa3ad'); if (i < done) { R(76, 47 + i * 2, 1, 1, '#3a9a52'); R(77, 46 + i * 2, 1, 1, '#3a9a52'); } }
+    }
+    if (pose === 'armful' || (pose === 'tip' && seq && seq.f < 4)) { // a big stack of printed-out code
+      R(70, 36, 22, 14, K); for (let i = 0; i < 6; i++) R(71 + (i % 2), 37 + i * 2, 20, 2, i % 2 ? '#e8e2d0' : '#f3ead2');
+      for (let i = 0; i < 5; i++) R(73 + (i % 2) * 2, 38 + i * 2, 10 - (i % 3) * 2, 1, '#a8a090');
     }
     if (pose === 'flex' && f >= 6) { // robot biceps: a half-dome rising out of the top of each upper arm, by the shoulder
       const r = f < 8 ? 2 : f < 10 ? 3 : f < 12 ? 4 : f % 14 < 7 ? 5 : 4, top = 41; // pops up, then flexes in and out a touch
@@ -1449,11 +1492,11 @@
   function kettleHat(kx, ky) { // a Santa hat on the kettle in December; an elf's hat while he's Santa
     const fe = festive(); if (!fe.xmas) return;
     if (fe.santa) { // elf: long, green, pointing back, with a bell
-      R(kx + 2, ky - 2, 8, 1, '#c8432f');
+      R(kx, ky - 2, 11, 2, K); R(kx + 1, ky - 2, 9, 2, '#c8432f'); // the band, sitting right on the kettle's shoulders, over the lid
       [[3, -3, 7], [5, -4, 6], [7, -5, 4], [9, -6, 3], [11, -7, 2]].forEach(([ox2, oy2, w]) => R(kx + ox2, ky + oy2, w, 1, '#2f8a44'));
       R(kx + 13, ky - 8, 2, 2, '#f6c84c');
     } else { // Santa hat: red, white trim, bobble flopped over
-      R(kx + 2, ky - 2, 8, 1, '#f3ead2');
+      R(kx, ky - 2, 11, 2, K); R(kx + 1, ky - 2, 9, 2, '#f3ead2'); // the white trim, sitting right on the kettle's shoulders, over the lid
       [[3, -3, 6], [4, -4, 5], [5, -5, 4], [7, -6, 3]].forEach(([ox2, oy2, w]) => R(kx + ox2, ky + oy2, w, 1, '#d8432f'));
       R(kx + 10, ky - 6, 2, 2, '#f3ead2');
     }
@@ -1511,6 +1554,64 @@
     [[0, 16], [1, 12], [2, 8], [3, 4]].forEach(([k, h]) => R(46 - k, 57 - h / 2, 1, h, SUIT)); // the hat, pointing the way his antenna does
     R(41, 55, 2, 2, K); R(38, 54, 4, 4, K); R(39, 55, 2, 2, TRIM); // antenna out the end, with the white bobble
   }
+  // ---------- builds: the site inspection ----------
+  const hatOn = () => awake && (!!site || hardHat || beaconOn());
+  const BEACON = 46, beaconOn = () => t - beaconAt < BEACON;
+  function hardHatOn(cx, antennaFree) { // a yellow hard hat, his antenna through the top (or the beacon on it)
+    R(cx - 11, 13, 22, 1, K); R(cx - 13, 14, 26, 6, K); R(cx - 15, 19, 30, 3, K);
+    R(cx - 10, 14, 20, 1, '#f6c84c'); R(cx - 12, 15, 24, 4, '#f2c230'); R(cx - 14, 20, 28, 1, '#e0a820');
+    R(cx - 1, 14, 2, 5, '#ffe070'); R(cx - 9, 15, 3, 1, '#fff0a0'); // a ridge down the middle, a shine
+    if (beaconOn()) beacon(cx, 8);
+    else if (antennaFree) { R(cx, 10, 1, 4, K); if (!festive().xmas) { R(cx - 1, 8, 3, 3, K); R(cx, 9, 1, 1, GL); } }
+  }
+  function beacon(cx, y) { // an amber light, its beam swinging round: left, flash, right, dim
+    const ph = Math.floor((t - beaconAt) / 3) % 4, lit = ph !== 3;
+    R(cx - 3, y, 7, 6, K); R(cx - 2, y + 1, 5, 3, lit ? '#ffb020' : '#a05a10'); R(cx - 3, y + 4, 7, 2, '#3a3a40');
+    if (ph === 1) R(cx - 1, y + 1, 3, 2, '#fff0b0');
+    if (calm()) return;
+    x.save(); x.globalAlpha = 0.45; x.fillStyle = '#ffb020';
+    const beam = (dir) => { x.beginPath(); x.moveTo(cx + 0.5, y + 2.5); x.lineTo(cx + 0.5 + dir * 16, y - 3); x.lineTo(cx + 0.5 + dir * 16, y + 8); x.closePath(); x.fill(); };
+    if (ph === 0) beam(-1); else if (ph === 2) beam(1); else if (ph === 1) { x.globalAlpha = 0.25; beam(-1); beam(1); }
+    x.restore();
+  }
+  function hiVis() { // an orange hi-vis vest with silver stripes, open down the front so his hatch shows
+    R(64, 40, 32, 27, '#ff8a1e'); R(65, 41, 3, 25, '#ffa850');
+    R(73, 40, 14, 27, BR); R(72, 40, 1, 27, '#d86a10'); R(87, 40, 1, 27, '#d86a10');
+    [52, 60].forEach((yy) => { R(64, yy, 8, 2, '#e8eef2'); R(88, yy, 8, 2, '#e8eef2'); });
+  }
+  function lightning(cx, cy) { // jagged arcs crackling off his antenna, a new shape every couple of frames
+    const seed = Math.floor(t / 2);
+    let r = seed * 9301 + 49297; const rn = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    x.save(); x.lineCap = 'square';
+    for (let b = 0; b < 3; b++) {
+      const a = -Math.PI / 2 + (b - 1) * 1.1 + (rn() - 0.5) * 0.6, len = 12 + rn() * 10;
+      const pts = [[cx + 0.5, cy]];
+      for (let k = 1; k <= 5; k++) { const d = (len * k) / 5; pts.push([cx + 0.5 + Math.cos(a) * d + (rn() - 0.5) * 6, cy + Math.sin(a) * d + (rn() - 0.5) * 5]); }
+      [[3, 'rgba(127,208,255,0.45)'], [1, '#eef8ff']].forEach(([w, col]) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); });
+    }
+    x.restore();
+    R(cx - 1, cy - 1, 3, 3, '#eef8ff');
+  }
+  function cone(x0, yb) { // a wee traffic cone, its base sitting on yb: a point, widening, one white band, a black foot
+    const c = x0 + 3, rows = [[1, '#ff6a1a'], [1, '#ff6a1a'], [3, '#ff6a1a'], [3, '#f3ead2'], [5, '#ff6a1a'], [5, '#ff6a1a']];
+    rows.forEach(([w, col], i) => { const yy = yb - 8 + i; R(c - Math.floor(w / 2) - 1, yy, w + 2, 1, K); R(c - Math.floor(w / 2), yy, w, 1, col); });
+    R(c - Math.floor(1 / 2), yb - 8, 1, 1, '#ff8a3a');
+    R(c - 4, yb - 2, 9, 2, K); R(c - 3, yb - 2, 7, 1, '#3a3a40');
+  }
+  const INSPECT = ['Arms... check.', 'Legs... check.', 'Bolts... tight.', 'Knees... bending.', 'Hmm. Mm-hm.', 'Paperwork... in order.'];
+  function siteTick() { // during a build: the robot goes through its paces, he ticks things off
+    if (!site || !awake || seq || react) return;
+    if (t >= site.next) {
+      site.next = t + 40;
+      if (build && !broken && stageOf() >= 1) robotHop = 10;
+      if ((site.n++) % 2 === 1 && ambientOk()) say('bot', pickNew(INSPECT, 'inspect'), 22);
+    }
+  }
+  function conesOut() { // round the robot on the bench, and the obligatory one on its head
+    if (!cones) return;
+    cone(68, 66); cone(101, 66); cone(108, 66);
+  }
+
   // the first session of a new year: balloons for the year, a party popper, and the usual
   // days of the week. dayOverride comes from the preview's Day dropdown ('mon' morning, 'fri' afternoon)
   let dayOverride = null;
@@ -1659,6 +1760,8 @@
       [5, 9].forEach((yy) => R(bx + 1, by + yy, 10, 1, '#5e666e')); }
     drawParcels();
     drawHotfix();
+    conesOut();
+    siteTick();
     // crate of shelved tickets, in the corner by the furnace
     const inCrate = benchTaken() && build ? [build.type].concat(crate) : crate; // yours waits in here while main has the bench
     if (inCrate.length && festive().xmas) { // December: it's Santa's sack, robots peeking out the top like toys
@@ -1701,6 +1804,7 @@
         if (t % 3 === 0) parts.push({ x: 86 + rnd(0, 8), y: botTop() - 2, dx: rnd(-0.2, 0.2), dy: -0.45, l: 20, l0: 20, c: '#5a5a60', cloud: 1, rs: 0.6 });
       }
       stuckOn();
+      if (cones && stageOf() >= 1) cone(87, botTop() + 1); // on its head. Obviously.
       x.restore();
       if (rival && !moving) drawRival();
       drawOrb();
@@ -1761,6 +1865,7 @@
     if (!awake) return 'idle';
     if (react) return react.p;
     if (away) return 'window';
+    if (site) return 'clipboard';
     if (building() && testing) return 'anxious';
     if (building() && broken) return 'wreck';
     if (building()) return ['think', 'potter', 'work', 'work'][act];
@@ -1988,11 +2093,11 @@
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
-        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock'], 'think');
+        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'], 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26), 3000); } }]);
-        else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', festive().xmas && Math.random() < 0.35 ? 'Sleigh!' : pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
+        else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', festive().xmas ? pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Sleigh!', 'Sleigh!']) : pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
         else if (what === 'affirm') run([
           { n: 30, pose: 'idle', start: () => say('bot', 'You can do this. You are a smart and capable robot.', 30) },
           { n: 26, pose: 'guns', start: () => say('bot', '...And so handsome.', 24) },
@@ -2017,6 +2122,40 @@
           { n: 8, pose: 'freeze' },
           { n: 26, pose: 'glance', start: () => say('bot', 'Er, I mean... beep boop beep boop. Ignore me.', 30) },
         ]);
+        else if (what === 'duck') run([ // out of the chest hatch: a rubber duck, to talk it through with
+          { n: 8, pose: 'hatch' },
+          { n: 66, pose: 'duck', start: () => say('bot', 'Right, duck. So the data comes in here, goes through this bit, and then it...', 40), each: (k) => { if (k === 46) say('bot', '...oh.', 18); } },
+          { n: 10, pose: 'hatch', start: () => setTimeout(() => say('kettle', "I've been telling you that for an hour.", 30), 600) },
+        ]);
+        else if (what === 'docs') run([ // the documentation, from the chest hatch: dusty, enormous, and not much help
+          { n: 8, pose: 'hatch' },
+          { n: 12, pose: 'book', start: () => { say('bot', 'Time to read the docs.', 24); for (let i = 0; i < 10; i++) parts.push({ x: 80 + rnd(-8, 8), y: 44, dx: rnd(-0.6, 0.6), dy: rnd(-0.8, -0.2), l: 24, l0: 24, c: '#c8c0a8', cloud: 1, rs: 0.5 }); } },
+          { n: 30, pose: 'bookopen' },
+          { n: 16, pose: 'book', start: () => say('bot', 'Nope.', 18) },
+          { n: 8, pose: 'hatch' },
+        ]);
+        else if (what === 'overflow') run([ // too much thinking: steam out of his ears, then off and on again
+          { n: 34, pose: 'think', start: () => say('bot', 'Too many tabs.', 24), each: (k) => { if (k % 2 === 0) [65, 95].forEach((ex, i) => parts.push({ x: ex, y: 29, dx: (i ? 1 : -1) * rnd(0.3, 0.8), dy: rnd(-0.7, -0.3), l: 16, l0: 16, c: '#e8eef2', cloud: 1, rs: 0.5 })); } },
+          { n: 8, pose: 'button' },
+          { n: 16, pose: 'haywire' },
+          { n: 4, pose: 'freeze' },
+          { n: 24, pose: 'idle', start: () => say('bot', 'Off and on again. Good as new.', 26) },
+        ]);
+        else if (what === 'quip') { // a line, and the kettle's answer
+          const QUIPS = [
+            ["Agile? I'm extremely agile.", 'Clearly.'],
+            ["One day I'll build a robot that builds robots.", "That's you. You're that."],
+            ['What if the real tickets were the friends we made along the way?', "They weren't."],
+            ['Technical debt? I prefer technical investment.', "You'd be bankrupt."],
+          ];
+          const line = pickNew(QUIPS.map((q) => q[0]), 'quip'), reply = QUIPS.find((q) => q[0] === line)[1];
+          if (line.startsWith('Agile')) run([ // a wee stretch to prove it. It creaks.
+            { n: 24, pose: 'idle', start: () => say('bot', line, 26) },
+            { n: 30, pose: 'stretch', each: (k) => { if (k === 14) say('bot', '*creeeak*', 16); } },
+            { n: 6, pose: 'idle', start: () => setTimeout(() => say('kettle', reply, 22), 300) },
+          ]);
+          else { say('bot', line, 32); setTimeout(() => say('kettle', reply, 26), 3400); }
+        }
         else if (what === 'cogitate') run([
           { n: 40, pose: 'think', start: () => say('bot', 'Putting the cog in cogitating...', 34) }, // with the cog up, turning
           { n: 34, pose: 'glance', start: () => say('bot', '...It works better written down.', 30) },
@@ -2327,6 +2466,53 @@
         else { hotfix = false; } // asleep: it just goes out
       }
     },
+    buildStart() { // a build: hard hat, hi-vis, clipboard; the robot's inspection
+      site = { at: t, next: t + 30, n: 0 };
+      if (awake && !seq) { react = null; say('bot', pickNew(['Hard hat on. Inspection time.', 'Right. Site inspection.', 'Safety first!'], 'buildstart'), 26); }
+    },
+    buildDone(m) {
+      const was = site; site = null;
+      if (m && m.stopped) return;
+      if (m && m.ok === false) { // the beacon on his head flashes; cones round the robot until a build passes
+        cones = true; beaconAt = t;
+        if (!awake) return;
+        if (!seq) run([{ n: 4, pose: 'freeze' }, { n: 44, pose: 'alarm' }]); // the beacon has the stage to itself for a moment, then he speaks
+        setTimeout(() => say('bot', pickNew(['Build failed! Nobody move.', 'Stop! Stop the build!', 'Incident on site!'], 'buildfail'), 26), 2600);
+        setTimeout(() => say('kettle', 'Health and safety gone mad.', 28), 5400);
+        if (build && Math.random() < 0.6) setTimeout(() => miniSay('Is the cone really necessary?', 28, true), 8400);
+        return;
+      }
+      const hadCones = cones; cones = false;
+      if (!awake || seq || !was && !hadCones) return;
+      if (build && !broken && stageOf() >= 1) robotHop = 10;
+      react = { p: 'cheer', f: 0, n: 20 };
+      say('bot', hadCones ? pickNew(['All clear! Cones away.', 'Site reopened!']) : pickNew(['Passed inspection!', 'Signed off.', 'All up to code.'], 'buildok'), 24);
+      if (build && !hadCones && Math.random() < 0.4) setTimeout(() => miniSay('Do I get a sticker?', 24, true), 2600);
+    },
+    serveStart(m) { // the app starting up
+      if (!awake) return;
+      if (seq || react) { if (!pendingEvents.some((q) => q.name === 'serveStart')) pendingEvents.push({ ...m, name: 'serveStart' }); return; }
+      run([{ n: 6, pose: 'freeze' }, { n: 34, pose: 'alive', start: () => {
+        setTimeout(() => say('bot', "It's alive! IT'S ALIVE!", 26), 1300); // the lightning first, then the line
+        if (build && !broken && stageOf() >= 1) { robotHop = 10; for (let i = 0; i < 12; i++) parts.push({ x: 90 + rnd(-8, 8), y: botTop() + rnd(-4, 8), dx: rnd(-1, 1), dy: rnd(-1.4, 0), l: 10, c: pick(['#fff4a0', '#9fe6ff', '#ffffff']) }); }
+      } }]);
+      if (Math.random() < 0.5) setTimeout(() => say('kettle', 'Calm down, Dr Frankenstein.', 24), 4000);
+    },
+    commitNote(m) { // after one of your commits: a big clear-out, or a message the length of a novel
+      if (!awake) return;
+      if (seq || react) { if (!pendingEvents.some((q) => q.name === 'commitNote')) pendingEvents.push({ ...m, name: 'commitNote' }); return; }
+      if (m.note === 'cleanup') {
+        run([
+          { n: 14, pose: 'armful', start: () => say('bot', 'Less is more!', 22) },
+          { n: 14, pose: 'tip', start: () => { paperAt = t; for (let i = 0; i < 18; i++) parts.push({ x: 100 + rnd(-4, 4), y: 40 + rnd(-3, 3), dx: rnd(0.4, 1.4), dy: rnd(-1.6, -0.2), l: 34, c: pick(['#f3ead2', '#e8e2d0', '#ffffff']), grav: 1, big: Math.random() < 0.6 }); } },
+          { n: 8, pose: 'idle' },
+        ]);
+        setTimeout(() => say('kettle', "Delete the whole codebase while you're at it.", 30), 3000);
+      } else if (m.note === 'essay') {
+        say('kettle', "Somebody's writing a novel.", 26);
+        setTimeout(() => say('bot', "It's called context.", 22), 2800);
+      }
+    },
     installStart() { // the first of any installs running: deliveries
       installing = true; installNagged = false; unpackFrom = -1;
       if (!parcels.length) { addParcel(); nextParcel = t + 24; }
@@ -2418,6 +2604,7 @@
       ]);
     },
     testStart() {
+      if (build) build.runs = (build.runs || 0) + 1;
       if (!awake) return;
       testing = true; testSince = t; nextNerves = t + Math.floor(rnd(200, 300)); workF = 0;
       say('bot', pickNew(['I hope this works...', 'Here goes nothing.', 'Moment of truth...']), 26);
@@ -2425,7 +2612,15 @@
     pass(m) {
       if (waitNerves('pass', m)) return;
       const was = testing; testing = false;
+      const firstGo = build && build.runs === 1 && !build.failed;
+      failStreak = 0;
+      if (hardHat) { hardHat = false; if (awake && !seq) say('bot', 'Hard hat off.', 18); }
       if (!awake || seq || broken) return;
+      if (firstGo && Math.random() < 0.6) { // passed first time? He doesn't trust it
+        run([{ n: 30, pose: 'peer', start: () => say('bot', 'Passed first time? Suspicious.', 26) }, { n: 24, pose: 'glance', start: () => say('bot', '...What did I miss?', 22) }]);
+        setTimeout(() => say('kettle', "Don't question it.", 22), 5200);
+        return;
+      }
       if (build && stageOf() >= 3) robotHop = 10;
       react = { p: 'cheer', f: 0, n: 18 };
       say('bot', festive().xmas && Math.random() < 0.3 ? 'Jingle all the way!' : was ? pickNew(['Phew!', 'Green! Grand.', 'Knew it all along.']) : pickNew(['Grand.', 'Lovely.']), 20);
@@ -2433,6 +2628,8 @@
     fail(m) {
       if (hotfix) hotFlare = t; // that's it flaring up again
       if (waitNerves('fail', m)) return;
+      if (build) build.failed = true;
+      if (++failStreak >= 3 && !hardHat) { hardHat = true; if (awake) setTimeout(() => say('bot', pickNew(['Right. Hard hat.', 'Third time. Hard hat on.']), 22), 4200); } // third failed run in a row
       testing = false;
       if (build) return; // a failing run blows the robot up instead (see broke)
       if (!awake) { for (let i = 0; i < 6; i++) parts.push({ x: 107 - i * 2, y: 64, dx: 1, dy: -0.8, l: 20, c: '#d8dde4', big: 1 }); return; }
@@ -2529,6 +2726,7 @@
   // End of the day: hang the tool up, a big stretch and yawn, then he slumps
   // and the key turns slowly backwards as he unwinds.
   function windDown(line) {
+    site = null; cones = false; hardHat = false; failStreak = 0;
     settle();
     seq = null; react = null;
     if (!build) { boardText = ''; boardN = 0; }

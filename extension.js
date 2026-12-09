@@ -789,6 +789,23 @@ function checkDeleted(repo) {
 // A new commit on the same branch is usually yours, but it might be a merge (two parents) or other people's work
 // arriving in a pull (someone else's email on it). Neither of those is progress on your robot.
 let conflictOpen = false;
+// After one of your commits: a big clear-out (far more lines gone than added), or a very long message, gets a remark
+function commitNote(repo, commit) {
+  let root; try { root = repo.rootUri.fsPath; } catch (_) { return; }
+  if (!root || !commit) return;
+  require('child_process').execFile('git', ['show', '--shortstat', '--format=%B%x00', commit], { cwd: root, timeout: 4000, maxBuffer: 1 << 20 }, (err, out) => {
+    if (err || !out) return;
+    const [msg, stat] = String(out).split('\0');
+    const ins = +((/(\d+) insertion/.exec(stat || '') || [])[1] || 0), del = +((/(\d+) deletion/.exec(stat || '') || [])[1] || 0);
+    const note = noteFor(msg, ins, del);
+    if (note) { log(`Git: that commit ${note === 'cleanup' ? `cleared out ${del} lines` : `had a ${msg.trim().length}-character message`}`); sendEvent('commitNote', { note }); }
+  });
+}
+function noteFor(msg, ins, del) {
+  if (del >= 150 && del >= ins * 3) return 'cleanup';
+  if (String(msg || '').trim().length >= 400) return 'essay';
+  return null;
+}
 async function whoseCommit(repo, commit) {
   try {
     const c = await repo.getCommit(commit);
@@ -869,7 +886,7 @@ async function initGit() {
         if (prev) {
           const branch = h.name, after = wasConflict; wasConflict = false;
           whoseCommit(repo, h.commit).then((kind) => {
-            if (kind === 'mine') onCommit(branch);
+            if (kind === 'mine') { onCommit(branch); commitNote(repo, h.commit); }
             else if (kind === 'merge') { log(`Git: merge commit on ${branch}: not counted as your work`); if (!after) sendEvent('merged', {}); }
             else { log(`Git: pulled other people's commits on ${branch}: not counted as your work`); sendEvent('merged', { pull: true }); }
           });
@@ -892,39 +909,54 @@ const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(?!run\\b|exec\\b|test\\b|x\\
 function isInstall(label) {
   try { return new RegExp(cfg().get('installCommandPattern') || INSTALL_DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
-// What a command or task is: a test run, an install, or neither. Each part of a chained command is looked at on
+const BUILD_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?build\\b|\\b(turbo|nx|lerna)\\s+(run\\s+)?(\\S+:)?build\\b|^\\s*(npx\\s+)?tsc\\b(?!.*(--watch|-w\\b))|\\b(vite|next|nuxt|astro|ng|remix|svelte-kit|parcel)\\s+build\\b|\\b(webpack|rollup)\\b(?!.*(--watch|serve))|\\besbuild\\b(?!.*--(watch|serve))|\\bcargo\\s+build\\b|\\bgo\\s+build\\b|\\bdotnet\\s+(build|publish)\\b|\\b(mvnw?)\\s+(compile|package)\\b|\\bgradlew?\\s+(build|assemble)\\b|^\\s*make\\b|\\bvsce\\s+package\\b|\\bdocker\\s+(compose\\s+)?build\\b';
+const SERVE_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?(dev|start|serve)\\b|^\\s*(npx\\s+)?(vite|next\\s+dev|nuxt\\s+dev|astro\\s+dev|ng\\s+serve|remix\\s+dev)\\b|\\bnodemon\\b|\\bflask\\s+run\\b|\\bmanage\\.py\\s+runserver\\b|\\buvicorn\\b|\\brails\\s+s(erver)?\\b|\\bdotnet\\s+(run|watch)\\b|\\bcargo\\s+run\\b|\\bgo\\s+run\\b|\\bdocker\\s+compose\\s+up\\b';
+const matches = (key, def) => (label) => { try { return new RegExp(cfg().get(key) || def, 'i').test(label); } catch (_) { return false; } };
+const isBuild = matches('buildCommandPattern', BUILD_DEFAULT), isServe = matches('runCommandPattern', SERVE_DEFAULT);
+// What a command or task is: a test run, an install, a build, an app starting up, or none of those. Each part of a chained command is looked at on
 // its own, install first, so `npx playwright install` and `pip install pytest` are installs, and
 // `npm ci && npm test` is a test run.
 function kindOf(label) {
   const parts = String(label).split(/&&|\|\||;/);
   if (parts.some((p) => !isInstall(p) && isTestRun(p))) return 'test';
+  if (parts.some((p) => !isInstall(p) && isBuild(p))) return 'build';
   if (parts.some(isInstall)) return 'install';
+  if (parts.some(isServe)) return 'serve';
   return null;
 }
 // Tests and installs can run in several terminals at once: he reacts when the first starts and once the
 // last one ends (failing if any of them failed). While any is going, and briefly after, files they write
 // aren't taken for an agent.
-const runs = { test: { n: 0, codes: [], outputs: [] }, install: { n: 0, codes: [] } };
-let runsQuietUntil = 0;
-const runsGoing = () => runs.test.n + runs.install.n > 0;
+const runs = { test: { n: 0, codes: [], outputs: [] }, install: { n: 0, codes: [] }, build: { n: 0, codes: [] } };
+let runsQuietUntil = 0, lastServe = 0;
+const runsGoing = () => runs.test.n + runs.install.n + runs.build.n > 0;
 function runStarted(label, source, execution) {
   const kind = kindOf(label);
   if (kind === 'test') testStarted(label, source, execution);
   else if (kind === 'install') {
     if (runs.install.n++ === 0) { runs.install.codes = []; log(`${source} "${label.slice(0, 60)}" started: parcels arriving`); sendEvent('installStart'); }
     else log(`${source} "${label.slice(0, 60)}" started too (${runs.install.n} installs running)`);
+  } else if (kind === 'build') {
+    if (runs.build.n++ === 0) { runs.build.codes = []; log(`${source} "${label.slice(0, 60)}" started: hard hat on, the robot's inspection`); sendEvent('buildStart'); }
+    else log(`${source} "${label.slice(0, 60)}" started too (${runs.build.n} builds running)`);
+  } else if (kind === 'serve') { // an app starting up: it can run all day, so just the moment it starts (once a minute at most)
+    runsQuietUntil = Date.now() + 15000;
+    if (Date.now() - lastServe < 60000) return;
+    lastServe = Date.now(); log(`${source} "${label.slice(0, 60)}" started: it's alive`); sendEvent('serveStart');
   }
 }
 function runEnded(label, code, source, execution) {
   const kind = kindOf(label);
   if (kind === 'test') return testResult(label, code, source, execution);
-  if (kind !== 'install' || runs.install.n === 0) return;
-  runs.install.n--; runsQuietUntil = Date.now() + 10000;
-  if (code !== undefined && code !== null) runs.install.codes.push(code);
+  if ((kind !== 'install' && kind !== 'build') || runs[kind].n === 0) return;
+  const r = runs[kind];
+  r.n--; runsQuietUntil = Date.now() + 10000;
+  if (code !== undefined && code !== null) r.codes.push(code);
   log(`${source} "${label.slice(0, 60)}" ${code === 0 ? 'finished' : code === undefined || code === null ? 'ended' : 'failed (exit ' + code + ')'}`);
-  if (runs.install.n > 0) return;
-  const bad = runs.install.codes.find((c) => c !== 0);
-  sendEvent('installDone', { ok: bad === undefined });
+  if (r.n > 0) return;
+  const bad = r.codes.find((c) => c !== 0);
+  if (kind === 'build' && !r.codes.length) { sendEvent('buildDone', { stopped: true }); return; } // stopped without a result
+  sendEvent(kind === 'install' ? 'installDone' : 'buildDone', { ok: bad === undefined });
 }
 // A test run starting: he gets nervous and the robot paces about until the result comes in
 let testRunning = false;
@@ -1155,6 +1187,11 @@ async function demo() {
     { label: "Someone else's test fails", run: () => { log('Test: failing tests that are not yours'); sendEvent('notMine', { wake: true }); } },
     { label: 'Tests start running', run: () => { log('Test: tests running'); sendEvent('testStart', { wake: true }); } },
     { label: 'An install starts (parcels arriving)', run: () => { log('Test: install running'); sendEvent('installStart', { wake: true }); setTimeout(() => sendEvent('installDone', { ok: true }), 15000); } },
+    { label: 'A build runs and passes', run: () => { log('Test: build running'); sendEvent('buildStart', { wake: true }); setTimeout(() => sendEvent('buildDone', { ok: true }), 9000); } },
+    { label: 'A build fails (cones until the next good build)', run: () => { log('Test: build failing'); sendEvent('buildStart', { wake: true }); setTimeout(() => sendEvent('buildDone', { ok: false }), 7000); } },
+    { label: 'The app starts up', run: () => sendEvent('serveStart', { wake: true }) },
+    { label: 'A commit that clears out lots of code', run: () => sendEvent('commitNote', { note: 'cleanup' }) },
+    { label: 'A commit with an essay for a message', run: () => sendEvent('commitNote', { note: 'essay' }) },
     { label: 'An install fails', run: () => { log('Test: install failing'); sendEvent('installStart', { wake: true }); setTimeout(() => sendEvent('installDone', { ok: false }), 9000); } },
     { label: 'A push', run: () => { lastPush = 0; onPush(currentBranch || 'feature', 'origin'); } },
     { label: 'A Copilot agent edits a load of files', run: () => { agentOn = true; agentUntil = Date.now() + 60000; agentBurst = 13; log('Test: agent working for a minute'); sendEvent('agent', { on: true, wake: true }); } },
@@ -1268,4 +1305,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { _test: { kindOf, noteFor }, activate, deactivate };

@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "A wind-up tinkerer who works when you do. He builds a robot for every ticket while you code.",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {
@@ -130,6 +130,16 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Regex for commands that install dependencies (parcels arrive at the door). Leave empty for the built-in list: npm/pnpm/yarn/bun install, pip, poetry, uv, `playwright install`, cargo, go get, dotnet restore, bundle, composer, brew and more. Installs are checked before tests, so `pip install pytest` counts as an install."
+        },
+        "tock.buildCommandPattern": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Regex for build commands (hard hat on, the robot gets inspected). Leave empty for the built-in list: `npm run build` and friends, `tsc`, `vite build`, `next build`, webpack, cargo, go, dotnet, Maven, Gradle, make and more."
+        },
+        "tock.runCommandPattern": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Regex for commands that start your app (\"It's alive!\"). Leave empty for the built-in list: `npm run dev`, `npm start`, `vite`, `next dev`, `cargo run`, `dotnet run`, Flask, Django, uvicorn and more."
         },
         "tock.mainBranches": {
           "type": "array",
