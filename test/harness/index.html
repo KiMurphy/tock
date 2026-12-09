@@ -149,7 +149,9 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   const send = (m) => window.postMessage(m, '*');
   const crate = () => Object.entries(st.builds).filter(([k]) => k !== st.current).map(([, b]) => b.type);
   const wake = () => !$('noticed').checked;
-  const ev = (name, extra) => send(Object.assign({}, extra || {}, { type: 'event', name }));
+  const tally = {}; // today's counts, as the extension keeps them
+  const TALLY_OF = { ship: 'shipped', commit: 'commits', pushed: 'pushes', pass: 'testsPassed', fixed: 'fixed', breakTaken: 'teas' };
+  const ev = (name, extra) => { const k = name === 'buildDone' ? ((extra || {}).ok ? 'buildsPassed' : null) : TALLY_OF[name]; if (k) tally[k] = (tally[k] || 0) + 1; send(Object.assign({}, extra || {}, { type: 'event', name })); };
   const now = () => Date.now();
   const at = (h) => { const d = new Date(); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
   let sun = { rise: at(8 + 35 / 60), set: at(15.75) }; // a December day in Glasgow
@@ -171,6 +173,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     postMessage(m) {
       if (m.type === 'ready') setTimeout(() => { setTime(+$('tod').value); send({ type: 'rampSpeed', mul: 8 }); }, 50);
       if (m.type === 'ready') send({ type: 'init', awake: st.awake, seen: st.seen, build: null, crate: [], outside: st.outside, weather: wx(wi), sun });
+      if (m.type === 'tallyAsk') { log("Today's tally on the blackboard"); send({ type: 'tally', counts: tally }); }
+      if (m.type === 'breakTaken') tally.teas = (tally.teas || 0) + 1;
       if (m.type === 'wound') { st.awake = true; st.seen = true; log('Wound up for the day'); }
       if (m.type === 'slept') { st.awake = false; log('He has wound down and gone to sleep'); }
       if (m.type === 'breakTaken') { log('Tea break taken'); st.tipKettle = true; }

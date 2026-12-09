@@ -2374,7 +2374,13 @@
       if (m.label) steps.push(...boardSteps(m.label, false));
       run(steps);
     },
-    clockOff() { if (awake) { windDown(weekday().fri ? "That's me for the week!" : "That's me for the day."); clockOffRemark(); } },
+    clockOff() {
+      const sv = (vscode.getState && vscode.getState()) || {};
+      if (!sv.tallyTip) { // the first time he clocks off: the kettle points out the board
+        if (vscode.setState) try { vscode.setState({ ...sv, tallyTip: true }); } catch (e) { /* fine */ }
+        setTimeout(() => say('kettle', "Click the blackboard for today's tally.", 34), 9000);
+      }
+      if (awake) { windDown(weekday().fri ? "That's me for the week!" : "That's me for the day."); clockOffRemark(); } },
     nightfall() { if (awake) windDown('Is that the time?'); },
     clear(m) { if (build) puff = 10; build = null; crate = m.crate || crate; },
     marshmallow() { if (awake && !seq && !react) marshmallow(); else if (awake) pendingEvents.push({ name: 'marshmallow' }); },
@@ -2941,6 +2947,7 @@
   window.addEventListener('message', (e) => {
     const m = e.data || {};
     switch (m.type) {
+      case 'tally': gotTally(m.counts); break;
       case 'backToWork': backToWork(true); break;
       case 'goldNext': goldNext = true; break;
       case 'daydream': forceThink = m.what; nextDaydream = t; break;
@@ -2990,12 +2997,14 @@
   // things you can click show it: a pointer, and a tooltip saying what they do
   c.addEventListener('mousemove', (e) => {
     const r = c.getBoundingClientRect(), cx = ((e.clientX - r.left) / r.width) * 160, cy = ((e.clientY - r.top) / r.height) * 100;
-    const what = !awake ? (cx > 60 && cx < 130 && cy > 18 && cy < 70 ? 'Wind him up to start the day' : '') : overKettle(cx, cy) ? 'Tea break' : overClock(cx, cy) ? 'Clock off' : '';
+    const what = tally ? 'Put the tally away' : overBoard(cx, cy) ? "Today's tally" : !awake ? (cx > 60 && cx < 130 && cy > 18 && cy < 70 ? 'Wind him up to start the day' : '') : overKettle(cx, cy) ? 'Tea break' : overClock(cx, cy) ? 'Clock off' : '';
     c.style.cursor = what ? 'pointer' : ''; if (c.title !== what) c.title = what;
   });
   c.addEventListener('click', (e) => {
     const r = c.getBoundingClientRect();
     const cx = ((e.clientX - r.left) / r.width) * 160, cy = ((e.clientY - r.top) / r.height) * 100;
+    if (tally) { closeTally(); return; }
+    if (overBoard(cx, cy)) { openTally(); return; }
     if (!awake) { if (cx > 60 && cx < 130 && cy > 18 && cy < 70) windUp(); return; }
     if (overKettle(cx, cy)) { startBreak(false); return; }
     if (overClock(cx, cy)) { post({ type: 'clockOffClicked' }); return; }
@@ -3003,7 +3012,65 @@
   });
 
 
-  function overlays() {}
+  // ---------- today's tally: click the blackboard ----------
+  // The whole panel becomes the blackboard, with today chalked up as it happens: what got done, in tally marks, and
+  // a sign-off. Celebrating, not measuring: no targets, no yesterday, nothing to beat. Click anywhere to put it away.
+  let tally = null; // { counts, at, signoff } while it's up
+  const TALLY_ROWS = [['shipped', 'ROBOTS SHIPPED'], ['commits', 'COMMITS'], ['pushes', 'PUSHES'], ['testsPassed', 'TEST RUNS PASSED'], ['buildsPassed', 'BUILDS PASSED'], ['fixed', 'THINGS FIXED'], ['teas', 'CUPS OF TEA']];
+  const SIGNOFFS = ['SO MUCH VALUE ADDED', 'KPIS THE HOUSE DOWN BOOTS', 'SYNERGY: ACHIEVED', 'SHAREHOLDERS DELIGHTED', 'THOUGHT LEADERSHIP: LED', 'MOVED THE NEEDLE. BOTH WAYS.', 'CIRCLED BACK. TOUCHED BASE.'];
+  const overBoard = (cx, cy) => cx >= BOARD.x - 1 && cx <= BOARD.x + BOARD.w + 1 && cy >= BOARD.y - 1 && cy <= BOARD.y + BOARD.h + 2;
+  function openTally() { tally = { counts: null, at: t, signoff: null }; post({ type: 'tallyAsk' }); [bb, kb, mb, rb].forEach((el) => { el.style.visibility = 'hidden'; }); }
+  function closeTally() {
+    const corporate = tally && tally.signoff && tally.counts && Object.keys(tally.counts).length;
+    tally = null; [bb, kb, mb, rb].forEach((el) => { el.style.visibility = ''; });
+    if (corporate && Math.random() < 0.4) setTimeout(() => say('kettle', pickNew(['Corporate shill.', 'Frame that, will you.', 'Put that on your CV.'], 'tallykettle'), 26), 500);
+  }
+  function gotTally(counts) {
+    if (!tally) return;
+    tally.counts = counts || {}; tally.at = t;
+    const any = TALLY_ROWS.some(([k]) => tally.counts[k] > 0);
+    tally.signoff = any ? pickNew(SIGNOFFS, 'signoff') : 'A QUIET ONE. THAT IS ALLOWED.';
+  }
+  function tallyMarks(n, sx, sy) { // chalk tally marks, in fives: four down and one across
+    const groups = Math.floor(n / 5), rest = n % 5;
+    let px = sx;
+    for (let g = 0; g < groups; g++) { for (let i = 0; i < 4; i++) R(px + i * 2, sy, 1, 5, '#e8e6dc'); for (let i = 0; i < 9; i++) R(px - 1 + i, sy + 4 - Math.floor(i / 2), 1, 1, '#e8e6dc'); px += 11; }
+    for (let i = 0; i < rest; i++) R(px + i * 2, sy, 1, 5, '#e8e6dc');
+  }
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tally) closeTally(); });
+  function overlays() {
+    if (!tally) return;
+    const CH = '#e8e6dc', DIM = '#a8b0a8';
+    // the board, edge to edge, in its wooden frame, with old chalk smudged across it
+    R(0, 0, 160, 100, '#6a4630'); R(3, 3, 154, 94, '#2f3a33'); R(3, 3, 154, 1, '#26302a');
+    [[14, 20, 22], [90, 70, 30], [40, 84, 18], [120, 30, 14]].forEach(([a, b, w]) => { x.globalAlpha = 0.18; R(a, b, w, 2, '#c8ccc4'); x.globalAlpha = 1; });
+    R(3, 96, 154, 1, '#7a5236');
+    if (!tally.counts) { chalk('...', 74, 46, DIM); return; }
+    // chalked up a few letters a tick, top to bottom, as if he's writing it now
+    let budget = calm() ? 9999 : (t - tally.at) * 3;
+    const write = (text, sx, sy, col) => { if (budget <= 0) return false; const s2 = text.slice(0, budget); budget -= text.length; chalk(s2, sx, sy, col); return budget > 0; };
+    const d = new Date(nowMs()), DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const head = 'TODAY  ' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONS[d.getMonth()];
+    if (!write(head, 80 - Math.floor(textW(head.length) / 2), 8, CH)) return;
+    R(80 - Math.floor(textW(head.length) / 2), 14, textW(head.length), 1, DIM); // underlined
+    const rows = TALLY_ROWS.filter(([k]) => tally.counts[k] > 0);
+    let y = 20;
+    for (const [k, label] of rows) {
+      if (!write(label, 12, y, CH)) return;
+      const n = tally.counts[k];
+      if (n <= 15) tallyMarks(n, 84, y); else write(String(n), 84, y, CH);
+      y += 9;
+    }
+    if (!rows.length) y = 40;
+    // a wee chalk doodle of him in the corner, grinning
+    { const dx = 128, dy = 22, L2 = (a, b2, w2, h2) => R(dx + a, dy + b2, w2, h2, DIM);
+      L2(6, 0, 1, 4); L2(5, -1, 3, 1); L2(0, 4, 13, 1); L2(0, 4, 1, 10); L2(12, 4, 1, 10); L2(0, 13, 13, 1); // antenna, head
+      L2(3, 7, 2, 2); L2(8, 7, 2, 2); L2(3, 10, 1, 1); L2(4, 11, 5, 1); L2(9, 10, 1, 1); // eyes, grin
+      L2(-2, 15, 17, 1); L2(-2, 15, 1, 12); L2(14, 15, 1, 12); L2(4, 19, 5, 1); L2(4, 19, 1, 4); L2(8, 19, 1, 4); L2(4, 22, 5, 1); } // body, chest hatch
+    const so = tally.signoff, w = textW(so.length), sx = 80 - Math.floor(w / 2), sy = Math.max(y + 4, 82);
+    if (!write(so, sx, sy, '#f6d36b')) return;
+    R(sx, sy + 6, w, 1, '#f6d36b'); R(sx + 2, sy + 8, w - 4, 1, '#c8a84a'); // underlined twice. He means it.
+  }
 
   // speech text: grows with the panel, within limits; the textSize setting picks the band
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };

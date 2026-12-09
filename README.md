@@ -39,6 +39,7 @@ He starts each day asleep at the bench. Start working and he wakes up, or wind t
 - **Tests from wherever you run them**, in the terminal or as a task. He only blows up over failures in code you've touched; someone else's broken test gets a shrug.
 - **Git from anywhere:** commits, pushes, merges and conflicts, whether from VS Code, the terminal or another tool.
 - **Installs:** `npm install`, `pip install`, `npx playwright install` and the like bring parcels to the door. He unpacks them when it's done, and one bursts if it fails.
+- **Builds and running your app:** `npm run build`, `tsc`, cargo, dotnet, Gradle and friends get a site inspection; starting your app (`npm run dev`, `npm start`, test and mock modes included) gets a reaction of its own.
 - **AI agents:** when lots of files change that you weren't typing in, his antenna picks up the signal and he gets to work. (The kettle suspects you just applied a stash.)
 - **Quiet or chatty:** if he talks too much, or not enough, there's a setting.
 
@@ -63,16 +64,21 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | Tests failing, but only ones you haven't touched that were already failing | "It wisnae me!" The robot's fine |
 | Several test runs at once (in different terminals) | One lot of nerves, and one result once the last finishes: a fail if any of them failed |
 | An install (npm, pnpm, yarn, bun, pip, poetry, uv, `playwright install`, cargo, go, dotnet restore, bundle, composer, brew) | Parcels arrive at the door and pile up while it runs; he unpacks them when it finishes. If it fails, the top one bursts |
+| A build | Hard hat, hi-vis and a clipboard while the robot gets inspected. If it fails, health and safety get involved until a build passes |
+| Starting your app | You'll see |
+| Clicking **Done** while your tests, the last build or your code are still failing | He checks in first, and the kettle says what's up. Click **Done anyway** and off it goes |
+| Clicking the blackboard | Today's tally: what got done, chalked up, with a sign-off. Click anywhere to put it away |
 | Editing on a ticket's branch again after marking it done (review changes, say) | The robot comes back in through the door and the ticket goes back up |
 | Deleting a ticket's branch locally | That robot leaves |
 | December | A wee bit Christmassy: tinsel, a tree on the window sill, a star on his antenna, a Santa hat on the kettle. From the Monday of the week before Christmas week he's Santa, and the kettle's his elf |
-| Hogmanay evening; your first session of the new year | Fireworks out the window; then balloons for the year, a party popper, and "New year, same old Tock." |
+| Hogmanay evening; your first session of the new year | Fireworks out the window; then a proper New Year moment when you wind him up |
+| Monday mornings and Fridays | He has thoughts. So does the kettle, especially about Friday deploys |
 | A branch with "hotfix" in its name | The workshop is a wee bit on fire. He says this is fine; the kettle disagrees. It settles to embers after a minute, flares up if a test fails, and gets put out when you leave the branch |
 | Editing on develop, main or master | He rubs the ticket off the board and chalks up the branch with a "!". The kettle may ask who needs a branching strategy. On main or master, the main branch's own robot descends from the ceiling to say a few words, and takes the bench while your robot waits in the crate. It goes back up when you leave main. If you start a ticket from the bar while on one of these branches, he takes that as working there on purpose (a repo where everyone works on main, say) and leaves the board and bench to your ticket. The robot keeps building, and the ticket goes back up when you switch to another branch |
 | A long stretch without a break | The kettle steams more and more, then offers a cuppa. Click the kettle to take it. Ignore it and it boils, rattles, whistles, then sulks for a while before trying again |
 | Wind-down time (4pm by default) | He mentions it's nearly time to call it a day, and the clock on the wall starts to glow: click it to clock off |
 | Finishing time (5:30pm by default), and you've stopped | He nods off and jolts awake, grumpier each time, and after about 20 minutes falls asleep by himself. Start typing and he comes round |
-| A while thinking | His mind wanders: thinking noises, affirmations, nodding off, doomscrolling, selfies, buttons he shouldn't press |
+| A while thinking | His mind wanders: thinking noises, affirmations, nodding off, doomscrolling, selfies, buttons he shouldn't press, and whatever's in his chest hatch. Spikes get their own moment |
 | The real weather (Glasgow by default) | Weather in the window |
 
 Errors only count if they're new since you started editing that file and sit on or next to a line you changed, so old problems in a file don't set him off. Type-checker complaints (TypeScript type errors, Pylance/Pyright/mypy type rules) are ignored unless you turn off **Ignore Type Errors** in settings.

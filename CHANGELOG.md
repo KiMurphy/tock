@@ -2,6 +2,7 @@
 
 ## 1.3.11
 
+- Today's tally: click the blackboard and it fills the panel with what got done today, in chalk tally marks (robots shipped, commits, pushes, test runs and builds that passed, things fixed, cups of tea), and a sign-off. No targets, no comparisons. The first time you clock off, the kettle points it out.
 - Spike tickets: he puts the disco into discovery session. Mirror ball, lights, and a Saturday Night Fever point, up and down. It comes back now and then while he's thinking about it. Any kind of job with spike, discovery, research or investigation in its name counts.
 
 ## 1.3.10

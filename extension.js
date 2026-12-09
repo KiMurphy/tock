@@ -210,7 +210,15 @@ function updateStatus(s) {
 // ---------- talking to the scene ----------
 function send(msg) { if (view) view.webview.postMessage(msg); }
 // Note: extra fields go first so they can never overwrite `type`.
-function sendEvent(name, extra) { send(Object.assign({}, extra || {}, { type: 'event', name })); }
+function sendEvent(name, extra) { countFor(name, extra || {}); send(Object.assign({}, extra || {}, { type: 'event', name })); }
+// Today's tally, for the blackboard: what got done, counted as it happens, across all your windows. Starts fresh each day.
+const TALLY_OF = { ship: 'shipped', commit: 'commits', pushed: 'pushes', pass: 'testsPassed', fixed: 'fixed' };
+function countFor(name, extra) {
+  const key = name === 'buildDone' ? (extra.ok ? 'buildsPassed' : null) : TALLY_OF[name];
+  if (key) bump(key);
+}
+function tallyToday() { const t = ctx.globalState.get('tock.tally'); return t && t.day === today() ? t : { day: today(), counts: {} }; }
+function bump(key) { const t = tallyToday(); t.counts[key] = (t.counts[key] || 0) + 1; ctx.globalState.update('tock.tally', t); }
 
 function buildMsg(b) { return b ? { type: b.type, prog: b.prog, label: b.label || null } : null; }
 
@@ -275,10 +283,11 @@ function onMessage(m) {
     }
     case 'ticketDone': shipCurrent(); break;
     case 'clockOffClicked': tipSeen('clock'); clockOff(); break;
-    case 'teaBreak': tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); sendEvent('breakTaken', { wake: true }); break;
+    case 'tallyAsk': send({ type: 'tally', counts: tallyToday().counts }); break;
+    case 'teaBreak': bump('teas'); tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); sendEvent('breakTaken', { wake: true }); break;
     case 'wound': ctx.globalState.update('workshop.everWound', true); wasAwake = true; ctx.globalState.update('workshop.awakeDay', today()).then(() => updateStatus()); log('Wound up for the day'); break;
     case 'slept': wasAwake = false; ctx.globalState.update('workshop.sleptDay', today()); ctx.globalState.update('workshop.awakeDay', null).then(() => updateStatus()); log('He has wound down and gone to sleep'); break;
-    case 'breakTaken': tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); break;
+    case 'breakTaken': bump('teas'); tipSeen('kettle'); focusMs = 0; asked = false; log('Tea break taken'); break;
     case 'menu': showMenu(); break;
   }
 }
