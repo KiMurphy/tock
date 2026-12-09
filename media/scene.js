@@ -311,8 +311,9 @@
     ring(ex, cy - off, 6, h, false); ring(ex, cy + off, 6, h, false); R(ex - 1, cy - 1, 3, 3, K);
   }
   function kettle(kx, ky, face, lidUp) {
-    R(kx, ky, 11, 8, K); R(kx + 1, ky + 1, 9, 7, mix('#c8744a', '#e0603a', heat * 0.6)); R(kx + 2, ky + 2, 2, 2, '#e8a878');
-    R(kx - 3, ky + 2, 3, 2, K); R(kx - 3, ky + 3, 2, 1, '#c8744a');
+    const elf = santaNow(); // Santa week: the kettle's an elf, and green with it
+    R(kx, ky, 11, 8, K); R(kx + 1, ky + 1, 9, 7, elf ? mix('#3a8a4a', '#4aa85a', heat * 0.6) : mix('#c8744a', '#e0603a', heat * 0.6)); R(kx + 2, ky + 2, 2, 2, elf ? '#8ad09a' : '#e8a878');
+    R(kx - 3, ky + 2, 3, 2, K); R(kx - 3, ky + 3, 2, 1, elf ? '#3a8a4a' : '#c8744a');
     R(kx + 11, ky + 1, 3, 1, K); R(kx + 13, ky + 1, 1, 6, K); R(kx + 11, ky + 6, 3, 1, K);
     R(kx + 4, ky - 2 - (lidUp ? 1 : 0), 3, 2, K);
     if (face === 'cross') { R(kx + 2, ky + 3, 3, 1, K); R(kx + 7, ky + 3, 3, 1, K); R(kx + 3, ky + 4, 1, 1, K); R(kx + 7, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
@@ -579,7 +580,7 @@
   }
   function limb(pts) {
     for (let pass = 0; pass < 2; pass++) {
-      const s = pass ? 4 : 6, cc = pass ? BR : K;
+      const s = pass ? 4 : 6, cc = pass ? (limbCol || BR) : K;
       for (let k = 0; k < pts.length - 1; k++) {
         const [x1, y1] = pts[k], [x2, y2] = pts[k + 1];
         const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
@@ -745,6 +746,7 @@
     R(BOARD.x, BOARD.y, BOARD.w, BOARD.h, '#6a4630'); R(BOARD.x + 1, BOARD.y + 1, BOARD.w - 2, BOARD.h - 2, '#2f3a33');
     R(BOARD.x + 3, BOARD.y + 2, 5, 1, '#3c4a42'); R(BOARD.x + 24, BOARD.y + 12, 6, 1, '#3c4a42');
     R(BOARD.x - 1, BOARD.y + BOARD.h, BOARD.w + 2, 2, '#7a5236');
+    if (festive().xmas) { tinsel(BOARD.x, BOARD.x + BOARD.w - 1, BOARD.y - 1, 1, 2); R(BOARD.x - 1, BOARD.y, 1, BOARD.h, '#d8432f'); R(BOARD.x + BOARD.w, BOARD.y, 1, BOARD.h, '#3a9a52'); } // tinsel along the top, ribbon down the sides
     if (boardHeld !== 'chalk') R(BOARD.x + 4, BOARD.y + BOARD.h - 1, 3, 1, '#e8e6dc');
     if (boardHeld !== 'duster') { R(BOARD.x + 27, BOARD.y + BOARD.h - 3, 6, 3, K); R(BOARD.x + 28, BOARD.y + BOARD.h - 2, 4, 1, '#a0765a'); R(BOARD.x + 28, BOARD.y + BOARD.h - 1, 4, 1, '#d8d4cc'); }
     if (boardText) layout(boardText).slice(0, boardN).forEach((q) => chalk(q.ch, q.x, q.y, '#e8e6dc'));
@@ -864,6 +866,7 @@
     R(cx - 6 + l1 + fo, 88, 9, 4, K); R(cx - 5 + l1 + fo, 89, 7, 2, BR); R(cx - l1 + fo, 88, 9, 4, K); R(cx + 1 - l1 + fo, 89, 7, 2, BR);
     keyHorizShaft(cx - front * 11, 50, front, Math.cos(keyA));
     R(cx - 11, 39, 22, 29, K); R(cx - 10, 40, 20, 27, BR); R(front < 0 ? cx - 9 : cx + 6, 41, 3, 25, BL); R(front < 0 ? cx - 11 : cx + 9, 48, 2, 4, BD);
+    if (santaNow()) santaSuit(cx - 10, 20, 40, 27, false);
     R(cx - 4, 37, 8, 3, K);
     if (pose === 'spour') {
       const hx0 = cx - front * 3, hy0 = -3;
@@ -874,12 +877,12 @@
       const ex = front < 0 ? hx0 - 6 : hx0 + 2;
       R(ex, 27 + hy0, 1, 1, K); R(ex + 1, 26 + hy0, 2, 1, K); R(ex + 3, 27 + hy0, 1, 1, K); R(front < 0 ? hx0 + 4 : hx0 - 8, 33 + hy0, 4, 2, BD);
     } else {
-      R(cx - 1, 15, 3, 3, K); R(cx, 16, 1, 1, GL); R(cx, 18, 1, 4, K);
+      if (!festive().xmas) { R(cx - 1, 15, 3, 3, K); R(cx, 16, 1, 1, GL); } R(cx, 18, 1, 4, K);
       R(cx - 11, 21, 22, 18, K); R(cx - 10, 22, 20, 16, BR); R(front < 0 ? cx - 9 : cx + 6, 23, 3, 14, BL);
       R(front < 0 ? cx - 8 : cx + 4, 27, 4, 3, GL);
       if (pose === 'seat' && seq && seq.f < 14) R(front < 0 ? cx - 11 : cx + 4, 32, 7, 4, K); // mouth open for the marshmallow
       else R(front < 0 ? cx - 10 : cx + 4, 33, 6, 2, BD);
-      costume(cx, front, true);
+      costumeHead(cx, front, true);
     }
     let A = [[cx, 44], [cx - front * 2, 54], [cx + (walking ? (st ? -4 : 4) : 0), 62]];
     if (pose === 'sreach') A = [[cx, 44], [cx + front * 6, 32], [cx + front * 10, 16]];
@@ -1011,7 +1014,8 @@
     if (pose === 'whistle') { L = [[64, 44], [62, 56], [70, 64]]; Rr = [[96, 44], [98, 56], [90, 64]]; x.translate(0, f % 10 < 5 ? 0 : 1); }
     if (pose === 'droop') { L = [[64, 46], [60, 58], [62, 64]]; Rr = [[96, 46], [100, 58], [98, 64]]; x.translate(0, 2); }
     R(63, 39, 34, 29, K); R(64, 40, 32, 27, BR); R(65, 41, 3, 25, BL);
-    [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD));
+    if (santaNow()) santaSuit(64, 32, 40, 27, true); else [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD));
+
     const busy = pose === 'work';
     const cl = pose === 'dance' ? ['#f6c84c', '#e85a4a', '#7fd6e0', '#9cc07a'][f % 4]
       : pose === 'alarm' ? (f % 4 < 2 ? '#e85a4a' : '#5a2a2a')
@@ -1090,6 +1094,7 @@
       else { R(72 + lx, 27 + ly, 4, 3, GL); R(84 + lx, 27 + ly, 4, 3, GL); }
       R(76, 33, 8, 2, BD); [77, 79, 81, 83].forEach((a) => R(a, 33, 1, 2, K));
     }
+    costumeHead(80, 0, pose !== 'think' && pose !== 'signal' && discoT <= 0 && !(douse && douse.by === 'sprinkler'));
     if (haywire) {
       const hc = x; x = keepCtx;
       hc.globalCompositeOperation = 'source-atop'; hc.globalAlpha = 0.45; hc.fillStyle = hwCol; hc.fillRect(0, 0, 160, 100); hc.globalAlpha = 1; hc.globalCompositeOperation = 'source-over';
@@ -1178,14 +1183,15 @@
     if (pose === 'stamp') { R(hx - 3, hy - 2, 7, 4, K); R(hx - 2, hy - 1, 5, 2, '#b8453d'); }
     if (pose === 'tongsFront') tongs(hx, hy, 90, 62);
     if (pose === 'content' && f % 4 === 0) parts.push({ x: 80 + ox + rnd(-3, 3), y: 38, dx: 0, dy: -0.5, l: 8, c: '#c9d1db' });
-    costume(80, 0, pose !== 'think' && pose !== 'signal' && discoT <= 0 && !(douse && douse.by === 'sprinkler'));
   }
   function bot() {
+    limbCol = santaNow() ? SUIT : null; // Santa's arms are red too
     x.save(); x.translate(Math.round(ox), 0);
     if (!awake) slumped();
     else if (['walk', 'sreach', 'scarry', 'sfire', 'slift', 'spour', 'srummage', 'swrite', 'stoast', 'seat', 'sfork'].includes(pose)) sideBot();
     else frontBot();
     x.restore();
+    limbCol = null;
     const f = t, per = [6, 12, 6, 3][act];
     if (awake && pose === 'work' && ramp() >= 2 && f % 4 === 0) { // soft clouds of steam gathering round him as he nears the zone
       const side = Math.random() < 0.5 ? -1 : 1, sx = 80 + ox + side * rnd(10, 15);
@@ -1438,17 +1444,22 @@
       R(kx + 10, ky - 6, 2, 2, '#f3ead2');
     }
   }
-  // his costume: a star on his antenna in December; Santa (hat, bobble, beard) in the run-up to Christmas
-  function costume(cx, side, antennaFree) {
+  // his costume. December: a star on his antenna. Santa week: a red suit with white trim, open at the front so
+  // his button shows; a hat that sits low with his antenna poking through, its knob now a white bobble; a beard.
+  const SUIT = '#c8342a', SUIT_L = '#e05a48', SUIT_D = '#8a2018', TRIM = '#f3ead2';
+  let limbCol = null; // arms in the suit's red
+  const santaNow = () => !!festive().santa;
+  function costumeHead(cx, side, antennaFree) { // drawn with his head, so it goes wherever his head goes (spins included)
     const fe = festive(); if (!fe.xmas) return;
     if (fe.santa) {
-      R(cx - 13, 20, 26, 2, '#f3ead2'); // the hat's white band, round the top of his head
-      [[0, 22], [1, 18], [2, 14], [3, 10], [4, 7]].forEach(([k, w]) => R(cx - Math.floor(w / 2) - 1 + k, 19 - k, w, 1, '#d8432f'));
-      R(cx - 2, 12, 5, 4, '#f3ead2'); R(cx - 1, 11, 3, 1, '#f3ead2'); // the bobble, where his antenna's tip would be
-      if (side) { const fx = side < 0 ? cx - 11 : cx + 5; R(fx, 32, 7, 6, '#f3ead2'); R(fx + 1, 38, 5, 2, '#f3ead2'); } // a beard, from the side
+      const bw = side ? 24 : 28; R(cx - bw / 2, 21, bw, 2, TRIM); // the hat's white band, low on his head (narrower side-on)
+      [[0, 22], [1, 16], [2, 10], [3, 5]].forEach(([k, w]) => R(cx - Math.floor(w / 2), 20 - k, w, 1, SUIT)); // the crown of the hat
+      R(cx - 9, 20, 3, 1, SUIT_D); R(cx + 6, 20, 3, 1, SUIT_D); // a fold or two
+      if (antennaFree) { R(cx, 14, 1, 4, K); R(cx - 2, 11, 5, 4, K); R(cx - 1, 12, 3, 2, TRIM); R(cx - 1, 11, 3, 1, TRIM); } // antenna through the top, a white bobble for a knob
+      if (side) { const fx = side < 0 ? cx - 11 : cx + 5; R(fx, 32, 7, 6, TRIM); R(fx + 1, 38, 5, 2, TRIM); } // a beard, from the side
       else {
-        R(cx - 6, 31, 12, 2, '#f3ead2'); // moustache
-        [[34, 20], [35, 20], [36, 20], [37, 18], [38, 16], [39, 14], [40, 10], [41, 6]].forEach(([yy, w]) => R(cx - Math.floor(w / 2), yy, w, 1, yy > 38 ? '#e4dcc8' : '#f3ead2'));
+        R(cx - 6, 31, 12, 2, TRIM); // moustache
+        [[34, 20], [35, 20], [36, 20], [37, 18], [38, 16], [39, 14], [40, 10], [41, 6]].forEach(([yy, w]) => R(cx - Math.floor(w / 2), yy, w, 1, yy > 38 ? '#e4dcc8' : TRIM));
         R(cx - 2, 34, 4, 1, '#d8cfb8'); // his mouth, under it all
       }
     } else if (antennaFree) { // a star topper: five points, warm white, glowing softly
@@ -1459,9 +1470,15 @@
       R(cx, 17, 1, 4, K); // the antenna it's sitting on
     }
   }
+  function santaSuit(x0, w, y0, h, open) { // over his body: red, trimmed in white, open down the front if open
+    R(x0, y0, w, h, SUIT); R(x0 + 1, y0 + 1, 3, h - 2, SUIT_L);
+    R(x0, y0, w, 2, TRIM); R(x0, y0 + h - 3, w, 3, TRIM); // collar and hem
+    if (open) { const c = x0 + Math.floor(w / 2); R(c - 6, y0, 12, h, BR); R(c - 7, y0, 2, h, TRIM); R(c + 5, y0, 2, h, TRIM); } // open front, so the button shows
+  }
+
   // December lines: he's full of it; the kettle is not
   const XMAS_PAIRS = [
-    ['All I want for Christmas is a DevOps pipeline.', "You'll get socks."],
+    ['All I want for Christmas is a functioning CI pipeline.', "You'll get socks."],
     ["'Tis the season to be shipping!", 'Fa la la la no.'],
     ['Have yourself a merry little sprint.', "It's still two weeks."],
     ['Merge-y Christmas!', 'Bah. Humbug.'],
@@ -1498,7 +1515,7 @@
     if (fe.santa && saved.santaHello !== today && t - newYearAt > 200) {
       if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
       say('bot', 'Ho ho ho!', 26);
-      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26), 2600);
+      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.', "An elf? Next you'll have me on a shelf."]), 26), 2600);
     }
   }
   function drawNewYear() {
@@ -1567,7 +1584,14 @@
     drawHotfix();
     // crate of shelved tickets, in the corner by the furnace
     const inCrate = benchTaken() && build ? [build.type].concat(crate) : crate; // yours waits in here while main has the bench
-    if (inCrate.length) {
+    if (inCrate.length && festive().xmas) { // December: it's Santa's sack, robots peeking out the top like toys
+      for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(18 + i * 5, 80 + (i % 2), 5, 4, K); R(19 + i * 5, 81 + (i % 2), 3, 3, TYPES[ti].c); R(20 + i * 5, 82 + (i % 2), 1, 1, '#4a4a50'); }
+      x.fillStyle = K; x.beginPath(); x.ellipse(25.5, 91, 12, 8, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#b83a2e'; x.beginPath(); x.ellipse(25.5, 91, 11, 7, 0, 0, Math.PI * 2); x.fill();
+      R(15, 85, 22, 2, '#b83a2e'); R(14, 84, 24, 1, K); R(16, 87, 20, 1, '#f6c84c'); // the gathered neck and a gold drawstring
+      R(18, 89, 3, 4, '#d85a48'); // a highlight
+      if (inCrate.length > 3) R(32, 92, 2, 2, '#f3ead2');
+    } else if (inCrate.length) {
       for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(17 + i * 6, 81, 5, 4, K); R(18 + i * 6, 82, 3, 3, TYPES[ti].c); R(19 + i * 6, 83, 1, 1, '#4a4a50'); }
       R(14, 84, 22, 13, K); R(15, 85, 20, 12, '#8a5a3a'); R(15, 90, 20, 1, '#6b4630'); R(15, 85, 20, 1, '#a07a52');
       if (inCrate.length > 3) R(32, 88, 2, 2, '#f3ead2');
@@ -1889,7 +1913,7 @@
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { say('bot', '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', "That's a bit dark.", 26), 3000); } }]);
-        else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
+        else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', festive().xmas && Math.random() < 0.35 ? 'Sleigh!' : pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
         else if (what === 'affirm') run([
           { n: 30, pose: 'idle', start: () => say('bot', 'You can do this. You are a smart and capable robot.', 30) },
           { n: 26, pose: 'guns', start: () => say('bot', '...And so handsome.', 24) },

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.3
+
+- Santa week, properly: a red suit with white trim, open down the front so his button shows; the hat sits lower with his antenna poking out the top, its knob a white bobble, so you still see his signals and the cog; the hat and beard stay on when he spins. The kettle's a green elf, and has thoughts about shelves.
+- December: the crate is Santa's sack, robots peeking out the top; tinsel round the blackboard; the star stays put when he walks.
+- "All I want for Christmas is a functioning CI pipeline." And selfies, now and then: "Sleigh!"
+
 ## 1.3.2
 
 - O git tree, O git tree, how lovely are your branches.
