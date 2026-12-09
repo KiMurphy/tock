@@ -1663,7 +1663,7 @@
   function conesOut() { // round the robot on the bench (and the obligatory one on its head, see headCone)
     if (t < smokeUntil && t % 2 === 0) { const [bx, by] = build && !mini ? botAt : [88, 66]; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 8, dx: rnd(-0.2, 0.3), dy: rnd(-0.7, -0.4), l: 26, l0: 26, c: pick(['#5a5a60', '#6a6a70', '#7a7a80']), cloud: 1, rs: 0.7 }); }
     if (!cones) return;
-    cone(68, 66); cone(101, 66); cone(108, 66);
+    cone(76, 66); cone(108, 66); // one either side: cone, robot, his tool (if it's resting there), cone
   }
 
   // the first session of a new year: balloons for the year, a party popper, and the usual
