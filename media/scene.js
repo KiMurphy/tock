@@ -728,6 +728,7 @@
     if (kind === 'snow') snow.forEach((s) => { s.y += 0.35; s.p += 0.05; if (s.y > WY + WH) { s.y = WY; s.x = WX + Math.random() * WW; } R(s.x + Math.sin(s.p), s.y, 1, 1, mix('#ffffff', '#9aa4b8', dk)); });
     if (kind === 'fog') { x.globalAlpha = 0.5; R(WX, WY + 14, WW, 20, mix('#d0d4d8', '#3a4050', dk)); x.globalAlpha = 0.3; R(WX, WY, WW, 14, mix('#d0d4d8', '#3a4050', dk)); x.globalAlpha = 1; }
     x.restore();
+    fireworksBehind(); // out in the sky, so behind the frame and the glazing bars
     R(WX - 2, WY - 2, WW + 4, 2, K); R(WX - 2, WY + WH, WW + 4, 2, K); R(WX - 2, WY - 2, 2, WH + 4, K); R(WX + WW, WY - 2, 2, WH + 4, K);
     R(WX + 19, WY, 2, WH, '#7a5236'); R(WX, WY + 16, WW, 2, '#7a5236'); R(WX - 4, WY + WH + 2, WW + 8, 3, '#7a5236'); R(WX - 4, WY + WH + 5, WW + 8, 1, K);
   }
@@ -737,7 +738,6 @@
     for (let i = 0; i < 160; i += 9) R(i, 0, 1, 72, mix('#4c3426', '#2e2220', dk * 0.5));
     windowScene();
     decorations();
-    drawNewYear(); // behind him, so they rise from behind his back
     // door
     R(141, 52, 17, 20, K);
     if (door) { R(142, 53, 15, 19, mix('#6e8463', '#1d2742', dk)); R(142, 53, 15, 8, mix('#8796a4', '#1d2742', dk)); R(142, 53, 2, 19, '#5a3a24'); }
@@ -1419,8 +1419,10 @@
       R(tx, ty - 14, 1, 2, '#f6c84c');
       [[-2, -5], [2, -7], [-1, -9], [1, -11], [-3, -6]].forEach(([lx, ly], i) => R(tx + lx, ty + ly, 1, 1, calm() ? FEST_COLS[i % 4] : FEST_COLS[(i + Math.floor(t / 6)) % 4]));
     }
-    if (fe.hogmanay) fireworksOut(1);
-    else if (newYear && t - newYearAt < 220) fireworksOut(2, true); // the New Year moment: fireworks, day or night
+  }
+  function fireworksBehind() {
+    if (festive().hogmanay) fireworksOut(1);
+    else if (newYear && t - nyStart < 240) fireworksOut(2, true); // the New Year moment: fireworks, day or night
   }
   // fireworks out the window, after dark (Hogmanay; later Bonfire Night and Diwali)
   let bursts = [];
@@ -1507,17 +1509,30 @@
     R(41, 55, 2, 2, K); R(38, 54, 4, 4, K); R(39, 55, 2, 2, TRIM); // antenna out the end, with the white bobble
   }
   // the first session of a new year: balloons for the year, a party popper, and the usual
-  let newYearAt = -1e9, newYear = '';
-  function maybeNewYear() {
+  let newYearAt = -1e9, nyStart = -1e9, newYear = '';
+  function newYearDue() {
     const d = new Date(nowMs());
-    if (festiveOverride !== 'newyear' && d.getMonth() !== 0) return;
-    const saved = (vscode.getState && vscode.getState()) || {}, y = String(d.getFullYear());
-    if (festiveOverride !== 'newyear' && saved.newYear === y) return;
+    if (festiveOverride === 'newyear') return true;
+    const saved = (vscode.getState && vscode.getState()) || {};
+    return d.getMonth() === 0 && saved.newYear !== String(d.getFullYear());
+  }
+  function maybeNewYear() {
+    if (!newYearDue() || t - nyStart < 400) return false;
+    const d = new Date(nowMs()), saved = (vscode.getState && vscode.getState()) || {}, y = String(d.getFullYear());
     if (vscode.setState) try { vscode.setState({ ...saved, newYear: y }); } catch (e) { /* fine */ }
-    newYear = festiveOverride === 'newyear' ? String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)) : y; newYearAt = t;
-    // he holds up a party popper, pulls it (bang: confetti and streamers), then says the usual
-    run([{ n: 12, pose: 'popper' }, { n: 4, pose: 'popper', start: () => { popped = t; popBurst(); } }, { n: 26, pose: 'popper', start: () => say('bot', 'New year, same old Tock.', 32) }, { n: 6, pose: 'idle' }]);
-    setTimeout(() => say('kettle', 'Time is a construct.', 28), 5200);
+    newYear = festiveOverride === 'newyear' ? String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)) : y;
+    nyStart = t; newYearAt = 1e9; // fireworks now; the balloons once the popper goes
+    nextDaydream = Math.max(nextDaydream, t + 260); ambientQuietUntil = Math.max(ambientQuietUntil, t + 260);
+    // up, popper out, pull: bang, confetti, Happy New Year! and the balloons go up. Then the chat.
+    run([
+      { n: 8, pose: 'popper' },
+      { n: 22, pose: 'popper', start: () => { popped = t; newYearAt = t; popBurst(); say('bot', 'Happy New Year!', 26); } },
+      { n: 6, pose: 'idle' },
+    ]);
+    setTimeout(() => say('bot', "My New Year's resolution is to build even more robots.", 34), 4200);
+    setTimeout(() => say('kettle', 'New year, same old Tock.', 28), 8000);
+    setTimeout(() => say('bot', 'Finally, I can start creating more value.', 30), 12000);
+    return true;
   }
   // once he's up and free each session: New Year if it's the first session of the year, and a ho ho ho on the
   // first day of the Santa run
@@ -1527,7 +1542,7 @@
     festiveChecked = true;
     maybeNewYear();
     const fe = festive(), saved = (vscode.getState && vscode.getState()) || {}, today = new Date(nowMs()).toDateString();
-    if (fe.santa && saved.santaHello !== today && t - newYearAt > 200) {
+    if (fe.santa && saved.santaHello !== today && t - nyStart > 200) {
       if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
       say('bot', 'Ho ho ho!', 26);
       setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.', "An elf? Next you'll have me on a shelf."]), 26), 2600);
@@ -1540,11 +1555,11 @@
     for (let i = 0; i < 5; i++) parts.push({ x: px, y: py, dx: rnd(-0.3, 1.1), dy: rnd(-2.2, -1.2), l: 40, c: pick(['#ff5a4a', '#ffd23a', '#6ad8ff']), grav: 1, wob: i * 3 }); // streamers, curling as they fall
   }
   function drawNewYear() {
-    const f = t - newYearAt; if (f < 0 || f > 200 || !newYear) return;
+    const f = t - newYearAt; if (f < 0 || f > 240 || !newYear) return;
     const C = 3, GW = 3 * C, GH = 5 * C, gap = 3, total = newYear.length * GW + (newYear.length - 1) * gap;
     [...newYear].forEach((ch, i) => { // big gold foil balloons shaped like the digits of the year, drifting up
       const g = GLYPH[ch]; if (!g) return;
-      const bx = Math.round(80 - total / 2 + i * (GW + gap) + Math.sin((t + i * 9) * 0.1) * 1.5), by = Math.round(50 - (f < 64 ? f * 0.62 : 40 + (f - 64) * 0.16) - (i % 2) * 4); // up from behind him, then lingering above his head
+      const bx = Math.round(80 - total / 2 + i * (GW + gap) + Math.sin((t + i * 9) * 0.1) * 1.5), by = Math.round((f < 52 ? 74 - f * 1.21 : f < 180 ? 11 + Math.sin((f + i * 7) * 0.06) : 11 - (f - 180) * 0.6) - (i % 2) * 3); // up from the floor past him, bobbing over his head through the chat, then away
       if (by < -GH - 10) return;
       R(bx + Math.floor(GW / 2), by + GH, 1, 12, '#c8c0a8'); // string
       const on = (k) => g[k] === '1';
@@ -1810,7 +1825,8 @@
     }
     if (wakeT > 0 && --wakeT === 0) {
       awake = true; nextSwap = t + 400;
-      if (!pendingEvents.length) {
+      if (maybeNewYear()) { /* a new year: straight into it on waking, ahead of any hello */ }
+      else if (!pendingEvents.length) {
         if (!seen || Math.random() < 0.1) { // his very first words, and an occasional repeat
           const first = !seen;
           say('bot', 'HAL-lo, World!', 26);
@@ -2052,6 +2068,7 @@
     furnaceFront();
     bench();
     drawAngel();
+    drawNewYear(); // in front of him, rising up past him to hang overhead
     if (inZone()) zoneCloud();
     // hands busy with something else? the tool rests on the bench beside him rather than vanishing
     else if (awake && hasTool && !toolShown && !mini) {

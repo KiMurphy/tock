@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7
+
+- New Year starts the moment you wind him up: popper, "Happy New Year!", and the year's balloons rising up in front of him. Then a resolution, the kettle's verdict, and back to creating value.
+- The fireworks are out in the sky now, behind the window frame.
+
 ## 1.3.6
 
 - A bigger New Year: he pops a party popper (confetti and streamers), big gold foil balloons in the shape of the year rise from behind him and hang above his head, and fireworks go off out the window, day or night.
