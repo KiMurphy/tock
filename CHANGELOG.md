@@ -7,7 +7,7 @@
 - A commit that clears out a lot of code, or one with a very long message, gets a remark.
 - Three failed test runs in a row: hard hat on until they pass. Passing first time makes him suspicious.
 - New thinking moments: a rubber duck and the docs, both out of his chest hatch; too many tabs; and a few more lines for him and the kettle.
-- December selfies are "Sleigh!", never "Slay!".
+- December selfies are "Sleigh!", never "Slay!". The kettle's Christmas hats sit snug on its shoulders.
 - New settings: `tock.buildCommandPattern` and `tock.runCommandPattern`.
 
 ## 1.3.8
