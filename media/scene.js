@@ -1276,7 +1276,7 @@
   // On a branch with "hotfix" in its name: the bin's on fire, and so's the bench, a bit, with smoke and a red tinge.
   // After a minute it settles to embers; a failing test makes it flare up again. He's fine. It's fine.
   // Leave the branch and it gets put out: his antenna turns into a sprinkler, or now and then the kettle does it.
-  let hotfix = false, hotAt = 0, hotFlare = -1e9, douse = null; // douse: { at, by: 'sprinkler' | 'kettle' }
+  let hotfix = false, hotAt = 0, hotFlare = -1e9, douse = null, hotUnsaid = false; // hotUnsaid: it caught fire while he slept // douse: { at, by: 'sprinkler' | 'kettle' }
   const FIRES = [{ x: 118, y: 83, w: 9, h: 11, ember: true }, { x: 40, y: 65, w: 5, h: 7 }, { x: 130, y: 65, w: 5, h: 7, ember: true }];
   const DOUSE = { sprinkler: 46, kettle: 70 };
   function hotHeat() { // 1 = blazing, ~0.35 = embers, then down to nothing as it's put out
@@ -1296,7 +1296,9 @@
       if (ww > 4 && q < 0.55) R(x0 + 2, y, ww - 4, 1, '#f6d860');
     }
   }
+  function thisIsFine() { hotUnsaid = false; say('bot', 'This is fine.', 30); setTimeout(() => { if (hotfix && !douse) say('kettle', 'It is not fine.', 26); }, 3000); }
   function drawHotfix() {
+    if (hotUnsaid && hotfix && !douse && awake && !seq && !react) thisIsFine(); // he's up, and the place is on fire
     const trip = kettleTrip();
     if (trip) { // the kettle off to the bin with its water (spout's on its left, so it tips that way)
       x.save(); x.translate(trip.x + 5, trip.y + 4); x.rotate(-trip.tilt * 1.0); x.translate(-5, -4); kettle(0, 0, 'wide'); x.restore();
@@ -2033,7 +2035,7 @@
       if (on && douse) douse = null; // back on a hotfix mid-douse: it's still burning
       if (on) {
         hotfix = true; hotAt = t;
-        if (awake) { say('bot', 'This is fine.', 30); setTimeout(() => { if (hotfix) say('kettle', 'It is not fine.', 26); }, 3000); }
+        if (awake) thisIsFine(); else hotUnsaid = true;
       } else if (!douse) {
         if (awake) startDouse(); // put it out
         else { hotfix = false; } // asleep: it just goes out

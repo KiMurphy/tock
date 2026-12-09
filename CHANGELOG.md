@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.11
+
+- If a hotfix branch set the place on fire while he was asleep, he notices once he's up: "This is fine."
+
 ## 1.1.10
 
 - As main comes down from on high, he stops what he's doing and gazes up, hands raised, until it's landed.
