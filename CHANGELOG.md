@@ -11,7 +11,7 @@
   - Diwali: diyas along the sill and fireworks after dark, through the five days.
   - Bonfire Night: fireworks after dark.
   - St Andrew's Day: a kilt, a tartan sash, blue woad and a saltire.
-  - Hanukkah: a menorah, with a candle lit for each night.
+  - Hanukkah: a menorah with its semicircular arms, all eight candles and the shamash, one more lit each night.
 - One at the weekend is marked on the Friday ("Happy Diwali for Sunday!"). Two on one day both show.
 - The preview's Season list has all of them.
 
