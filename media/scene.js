@@ -828,10 +828,11 @@
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     return mins >= lateAfter ? 0.55 : mins >= coreEnd ? 0.75 : 1;
   }
+  const legC = () => (santaNow() ? '#a82a22' : BD), bootC = () => (santaNow() ? '#2a2024' : BR); // Santa week: red trousers, black boots
   function legsFront(walk) {
     const st = t % 8 < 4, ll = walk ? (st ? -2 : 2) : 0;
-    R(69 + ll, 66, 7, 24, K); R(70 + ll, 66, 5, 23, BD); R(84 - ll, 66, 7, 24, K); R(85 - ll, 66, 5, 23, BD);
-    R(67 + ll, 88, 11, 4, K); R(68 + ll, 89, 9, 2, BR); R(82 - ll, 88, 11, 4, K); R(83 - ll, 89, 9, 2, BR);
+    R(69 + ll, 66, 7, 24, K); R(70 + ll, 66, 5, 23, legC()); R(84 - ll, 66, 7, 24, K); R(85 - ll, 66, 5, 23, legC());
+    R(67 + ll, 88, 11, 4, K); R(68 + ll, 89, 9, 2, bootC()); R(82 - ll, 88, 11, 4, K); R(83 - ll, 89, 9, 2, bootC());
     R(68 + ll, 77, 9, 3, K); R(83 - ll, 77, 9, 3, K);
   }
   // Asleep: slumped side-on over the bench, facing the window, key up out of his back.
@@ -840,10 +841,11 @@
     const breath = t % 40 < 25 ? 0 : 1;
     const jolt = keySpin > 0 && windSpeed > 0 && t % 2 ? 1 : 0;
     x.translate(0, -jolt);
-    R(88, 60, 6, 30, K); R(89, 60, 4, 29, BD); R(96, 60, 6, 30, K); R(97, 60, 4, 29, BD);
-    R(85, 88, 9, 4, K); R(86, 89, 7, 2, BR); R(93, 88, 9, 4, K); R(94, 89, 7, 2, BR); R(88, 76, 6, 3, K); R(96, 76, 6, 3, K);
+    R(88, 60, 6, 30, K); R(89, 60, 4, 29, legC()); R(96, 60, 6, 30, K); R(97, 60, 4, 29, legC());
+    R(85, 88, 9, 4, K); R(86, 89, 7, 2, bootC()); R(93, 88, 9, 4, K); R(94, 89, 7, 2, bootC()); R(88, 76, 6, 3, K); R(96, 76, 6, 3, K);
     R(66, 42 - breath, 38, 20 + breath, K); R(67, 43 - breath, 36, 18 + breath, BR); R(67, 43 - breath, 36, 3, BL);
-    [[70, 47], [100, 47], [70, 58], [100, 58]].forEach(([a, b]) => R(a, b, 1, 1, BD));
+    if (santaNow()) santaSuit(67, 36, 43 - breath, 18 + breath, false); // asleep in his Santa suit
+    else [[70, 47], [100, 47], [70, 58], [100, 58]].forEach(([a, b]) => R(a, b, 1, 1, BD));
     const glint = keySpin === 0 && wakeT === 0 && t % 20 < 3;
     keyVertShaft(86, 32 - breath, Math.cos(keyA), glint);
     if (glint) { R(78, 24, 1, 1, '#fff4c0'); R(95, 25, 1, 1, '#fff4c0'); }
@@ -861,9 +863,9 @@
   // Walking or reaching: side-on, so the key on his back shows in profile.
   function sideBot() {
     const cx = 80, st = t % 8 < 4, walking = pose === 'walk' || pose === 'scarry' || pose === 'sfork', l1 = walking ? (st ? -3 : 3) : 0, front = dir < 0 ? -1 : 1;
-    R(cx - 6 + l1, 66, 6, 24, K); R(cx - 5 + l1, 66, 4, 23, BD); R(cx - l1, 66, 6, 24, K); R(cx + 1 - l1, 66, 4, 23, BD);
+    R(cx - 6 + l1, 66, 6, 24, K); R(cx - 5 + l1, 66, 4, 23, legC()); R(cx - l1, 66, 6, 24, K); R(cx + 1 - l1, 66, 4, 23, legC());
     const fo = front < 0 ? -3 : 0;
-    R(cx - 6 + l1 + fo, 88, 9, 4, K); R(cx - 5 + l1 + fo, 89, 7, 2, BR); R(cx - l1 + fo, 88, 9, 4, K); R(cx + 1 - l1 + fo, 89, 7, 2, BR);
+    R(cx - 6 + l1 + fo, 88, 9, 4, K); R(cx - 5 + l1 + fo, 89, 7, 2, bootC()); R(cx - l1 + fo, 88, 9, 4, K); R(cx + 1 - l1 + fo, 89, 7, 2, bootC());
     keyHorizShaft(cx - front * 11, 50, front, Math.cos(keyA));
     R(cx - 11, 39, 22, 29, K); R(cx - 10, 40, 20, 27, BR); R(front < 0 ? cx - 9 : cx + 6, 41, 3, 25, BL); R(front < 0 ? cx - 11 : cx + 9, 48, 2, 4, BD);
     if (santaNow()) santaSuit(cx - 10, 20, 40, 27, false);
@@ -1038,10 +1040,11 @@
     }
     if (pose === 'think') {
       // the antenna becomes a turning cog
-      R(79, 17, 2, 4, K);
+      const lift = santaNow() ? 4 : 0; // Santa week: up a bit, clear of the hat
+      R(79, 17 - lift, 2, 4 + lift, K);
       const cf = COG_FRAMES[Math.floor(f / 2) % COG_FRAMES.length];
       for (let cy = 0; cy < cf.length; cy++) for (let cx = 0; cx < cf[cy].length; cx++) {
-        const ch = cf[cy][cx]; if (ch !== '.') R(73 + cx, 5 + cy, 1, 1, COG_COL[ch]);
+        const ch = cf[cy][cx]; if (ch !== '.') R(73 + cx, 5 + cy - lift, 1, 1, COG_COL[ch]);
       }
     } else if (douse && douse.by === 'sprinkler' && t - douse.at < DOUSE.sprinkler) {
       R(80, 14, 1, 8, K); R(77, 12, 7, 2, K); R(78, 12, 5, 1, '#c8ccd2'); R(79, 11, 3, 1, '#9aa3ad'); // a sprinkler head on his antenna
@@ -1472,7 +1475,7 @@
   }
   function santaSuit(x0, w, y0, h, open) { // over his body: red, trimmed in white, open down the front if open
     R(x0, y0, w, h, SUIT); R(x0 + 1, y0 + 1, 3, h - 2, SUIT_L);
-    R(x0, y0, w, 2, TRIM); R(x0, y0 + h - 3, w, 3, TRIM); // collar and hem
+    R(x0, y0 - 1, w, 2, TRIM); R(x0, y0 + h - 3, w, 3, TRIM); // collar (up at the shoulders) and hem
     if (open) { const c = x0 + Math.floor(w / 2); R(c - 6, y0, 12, h, BR); R(c - 7, y0, 2, h, TRIM); R(c + 5, y0, 2, h, TRIM); } // open front, so the button shows
   }
 
