@@ -1503,7 +1503,7 @@
     ['O git tree, O git tree, how lovely are your branches.', 'Who put tinsel in my spout?'],
   ];
   const SANTA_PAIRS = [ // Santa week only, with the kettle in its elf hat
-    ["You've heard of Elf on the Shelf. Now get ready for... Teapot and a Robot!", "I'm a kettle."],
+    ["You've heard of Elf on the Shelf.", 'Now get ready for... Teapot and a Robot.'],
   ];
   function costumeAsleep() { // slumped over: the hat's on sideways, his antenna out through the end of it
     if (!festive().santa) return;
