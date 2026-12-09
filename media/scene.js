@@ -734,6 +734,7 @@
     R(0, 0, 160, 72, mix('#5b3f2e', '#3a2a26', dk * 0.5));
     for (let i = 0; i < 160; i += 9) R(i, 0, 1, 72, mix('#4c3426', '#2e2220', dk * 0.5));
     windowScene();
+    decorations();
     // door
     R(141, 52, 17, 20, K);
     if (door) { R(142, 53, 15, 19, mix('#6e8463', '#1d2742', dk)); R(142, 53, 15, 8, mix('#8796a4', '#1d2742', dk)); R(142, 53, 2, 19, '#5a3a24'); }
@@ -764,6 +765,7 @@
       const fs = kettleStage(), whistling = fs === 3;
       const kj = (fs === 2 || whistling) && t % 2 && !calm() ? 1 : 0;
       kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0 && !calm());
+      kettleHat(4, 23 - kj);
       if (whistling) for (let i = 0; i < 2; i++) parts.push({ x: 1, y: 24 - kj, dx: rnd(-0.5, -0.1), dy: rnd(-1.6, -1.1), l: 14, l0: 14, c: '#ffffff', cloud: 1, rs: 0.3 });
       // a trail of steam from the spout: a faint wisp when warm, a proper plume when it's tea time
       const hh = fs === 4 ? 0.3 : fs >= 2 ? 1 : asked ? Math.max(heat, 0.9) : awake ? Math.max(heat, 0.12) : heat;
@@ -846,6 +848,7 @@
     R(48, 48, 22, 18, K); R(49, 49, 20, 16, BR); R(49, 49, 20, 3, BL); R(52, 63, 12, 2, BD);
     [53, 56, 59, 62].forEach((a) => R(a, 63, 1, 2, K)); R(64, 52, 3, 3, BD);
     R(42, 55, 6, 2, K); R(39, 54, 4, 4, K); R(40, 55, 2, 2, wakeT > 0 && t % 4 < 2 ? GL : '#4a4a50');
+    costumeAsleep();
     limb([[74, 50], [70, 58], [66, 64]]);
     x.restore();
     if (keySpin === 0 && wakeT === 0 && (t % 40 === 25 || t % 40 === 33)) // a wee z, then another, drifting off the same way the snores used to
@@ -875,6 +878,7 @@
       R(front < 0 ? cx - 8 : cx + 4, 27, 4, 3, GL);
       if (pose === 'seat' && seq && seq.f < 14) R(front < 0 ? cx - 11 : cx + 4, 32, 7, 4, K); // mouth open for the marshmallow
       else R(front < 0 ? cx - 10 : cx + 4, 33, 6, 2, BD);
+      costume(cx, front, true);
     }
     let A = [[cx, 44], [cx - front * 2, 54], [cx + (walking ? (st ? -4 : 4) : 0), 62]];
     if (pose === 'sreach') A = [[cx, 44], [cx + front * 6, 32], [cx + front * 10, 16]];
@@ -1173,6 +1177,7 @@
     if (pose === 'stamp') { R(hx - 3, hy - 2, 7, 4, K); R(hx - 2, hy - 1, 5, 2, '#b8453d'); }
     if (pose === 'tongsFront') tongs(hx, hy, 90, 62);
     if (pose === 'content' && f % 4 === 0) parts.push({ x: 80 + ox + rnd(-3, 3), y: 38, dx: 0, dy: -0.5, l: 8, c: '#c9d1db' });
+    costume(80, 0, pose !== 'think' && pose !== 'signal' && discoT <= 0 && !(douse && douse.by === 'sprinkler'));
   }
   function bot() {
     x.save(); x.translate(Math.round(ox), 0);
@@ -1312,6 +1317,8 @@
   // he says it, then the kettle answers, and no daydreaming over the top of that
   function thisIsFine(line) { hotUnsaid = false; nextDaydream = Math.max(nextDaydream, t + 200); say('bot', line || 'This is fine.', 30); setTimeout(() => { if (hotfix && !douse) say('kettle', 'It is not fine.', 26); }, 3000); }
   function drawHotfix() {
+    festiveHello();
+    drawNewYear();
     if (hotUnsaid && hotfix && !douse && awake && !seq && !react && t - hotAt > 15) thisIsFine(); // he's up, free, and the place is on fire (a beat first, in case the hotfix's ticket is about to go up)
     const trip = kettleTrip();
     if (trip) { // the kettle off to the bin with its water (spout's on its left, so it tips that way)
@@ -1350,6 +1357,144 @@
       setTimeout(() => say('kettle', "You're welcome.", 26), 7200);
     } else if (!seq && !react) run([{ n: 6, pose: 'freeze' }, { n: 38, pose: 'signal' }, { n: 4, pose: 'idle' }]);
     setTimeout(() => { if (awake) say('bot', 'Phew.', 22); }, by === 'kettle' ? 5200 : 4600);
+  }
+
+  // ---------- the calendar: seasons and special days ----------
+  // December: a wee bit Christmassy (tinsel, a tree on the sill, a star on his antenna, a Santa hat on the kettle).
+  // From the Monday of the week before Christmas week (when most people are still in) to Boxing Day: he's Santa,
+  // and the kettle's his elf. Hogmanay evening: fireworks out the window. The first session of a new year:
+  // balloons, a party popper, and "New year, same old Tock."
+  let festiveOverride = null; // the preview can pretend it's a particular time of year
+  function festive() {
+    if (festiveOverride) return { xmas: festiveOverride === 'xmas' || festiveOverride === 'santa', santa: festiveOverride === 'santa', hogmanay: festiveOverride === 'hogmanay' };
+    const d = new Date(nowMs()), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+    if (m === 11 && day <= 26) {
+      const xmasDow = (new Date(y, 11, 25).getDay() + 6) % 7; // 0 = Monday
+      const santaFrom = new Date(y, 11, 25 - xmasDow - 7); // the Monday of the week before Christmas week
+      return { xmas: true, santa: d >= santaFrom };
+    }
+    if (m === 11 && day === 31 && d.getHours() >= 17) return { hogmanay: true };
+    return {};
+  }
+  const FEST_COLS = ['#d8432f', '#f6c84c', '#3a9a52', '#5aa0e0', '#e8e6dc'];
+  function tinsel(x0, x1, y, sag, phase) { // a strand of tinsel, looping between points, glinting
+    for (let xx = x0; xx <= x1; xx++) {
+      const k = ((xx - x0) % 12) / 12, dy = Math.round(Math.sin(k * Math.PI) * sag);
+      const col = FEST_COLS[Math.floor((xx + phase) / 3) % 3];
+      R(xx, y + dy, 1, 2, col);
+      if (!calm() && (xx * 7 + t) % 23 === 0) R(xx, y + dy, 1, 1, '#ffffff');
+    }
+  }
+  function decorations() {
+    const fe = festive();
+    if (fe.xmas) {
+      tinsel(WX - 2, WX + WW + 1, WY - 2, 2, 0); // along the top of the window
+      // a wee tree on the sill, lights twinkling
+      const tx = 141, ty = WY + WH + 2; // sill top
+      R(tx - 2, ty - 3, 5, 3, K); R(tx - 1, ty - 3, 3, 2, '#a0522d');
+      [[7, 3], [5, 6], [3, 9]].forEach(([w, yy]) => { R(tx - Math.floor(w / 2) - 1, ty - 3 - yy, w + 2, 4, K); R(tx - Math.floor(w / 2), ty - 2 - yy, w, 3, '#2f7a44'); });
+      R(tx, ty - 14, 1, 2, '#f6c84c');
+      [[-2, -5], [2, -7], [-1, -9], [1, -11], [-3, -6]].forEach(([lx, ly], i) => R(tx + lx, ty + ly, 1, 1, calm() ? FEST_COLS[i % 4] : FEST_COLS[(i + Math.floor(t / 6)) % 4]));
+    }
+    if (fe.hogmanay) fireworksOut(1);
+  }
+  // fireworks out the window, after dark (Hogmanay; later Bonfire Night and Diwali)
+  let bursts = [];
+  function fireworksOut(rate) {
+    if (dk < 0.4) return;
+    const BCOLS = ['#ff5a4a', '#ffd23a', '#6ad8ff', '#ff7ad8', '#9aff7a', '#ffffff'];
+    if (!calm() && Math.random() < 0.07 * rate) bursts.push({ x: WX + 6 + Math.random() * (WW - 12), y: WY + 5 + Math.random() * 12, at: t, c: pick(BCOLS), c2: pick(BCOLS) });
+    if (calm() && bursts.length === 0 && t % 40 === 0) bursts.push({ x: WX + 10 + Math.random() * (WW - 20), y: WY + 9, at: t, c: pick(BCOLS), c2: pick(BCOLS) });
+    x.save(); x.beginPath(); x.rect(WX, WY, WW, WH); x.clip();
+    bursts = bursts.filter((b) => t - b.at < 18);
+    bursts.forEach((b) => {
+      const f = t - b.at, r = Math.min(9, f * 0.9), fade = f < 10 ? 1 : 1 - (f - 10) / 8;
+      x.globalAlpha = Math.max(0, fade);
+      if (f < 3) R(Math.round(b.x) - 1, Math.round(b.y) - 1, 3, 3, '#ffffff'); // the bang
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, px = b.x + Math.cos(a) * r, py = b.y + Math.sin(a) * r + f * f * 0.02;
+        R(Math.round(px), Math.round(py), 1, 1, i % 2 ? b.c : b.c2);
+        if (r > 3) R(Math.round(b.x + Math.cos(a) * (r - 2)), Math.round(b.y + Math.sin(a) * (r - 2)), 1, 1, b.c); // a trail behind each spark
+      }
+      x.globalAlpha = 1;
+    });
+    x.restore();
+  }
+  function kettleHat(kx, ky) { // a Santa hat on the kettle in December; an elf's hat while he's Santa
+    const fe = festive(); if (!fe.xmas) return;
+    if (fe.santa) { // elf: long, green, pointing back, with a bell
+      R(kx + 2, ky - 2, 8, 1, '#c8432f');
+      [[3, -3, 7], [5, -4, 6], [7, -5, 4], [9, -6, 3], [11, -7, 2]].forEach(([ox2, oy2, w]) => R(kx + ox2, ky + oy2, w, 1, '#2f8a44'));
+      R(kx + 13, ky - 8, 2, 2, '#f6c84c');
+    } else { // Santa hat: red, white trim, bobble flopped over
+      R(kx + 2, ky - 2, 8, 1, '#f3ead2');
+      [[3, -3, 6], [4, -4, 5], [5, -5, 4], [7, -6, 3]].forEach(([ox2, oy2, w]) => R(kx + ox2, ky + oy2, w, 1, '#d8432f'));
+      R(kx + 10, ky - 6, 2, 2, '#f3ead2');
+    }
+  }
+  // his costume: a star on his antenna in December; Santa (hat, bobble, beard) in the run-up to Christmas
+  function costume(cx, side, antennaFree) {
+    const fe = festive(); if (!fe.xmas) return;
+    if (fe.santa) {
+      R(cx - 13, 20, 26, 2, '#f3ead2'); // the hat's white band, round the top of his head
+      [[0, 22], [1, 18], [2, 14], [3, 10], [4, 7]].forEach(([k, w]) => R(cx - Math.floor(w / 2) - 1 + k, 19 - k, w, 1, '#d8432f'));
+      R(cx - 2, 12, 5, 4, '#f3ead2'); R(cx - 1, 11, 3, 1, '#f3ead2'); // the bobble, where his antenna's tip would be
+      if (side) { const fx = side < 0 ? cx - 11 : cx + 5; R(fx, 32, 7, 6, '#f3ead2'); R(fx + 1, 38, 5, 2, '#f3ead2'); } // a beard, from the side
+      else {
+        R(cx - 6, 31, 12, 2, '#f3ead2'); // moustache
+        [[34, 20], [35, 20], [36, 20], [37, 18], [38, 16], [39, 14], [40, 10], [41, 6]].forEach(([yy, w]) => R(cx - Math.floor(w / 2), yy, w, 1, yy > 38 ? '#e4dcc8' : '#f3ead2'));
+        R(cx - 2, 34, 4, 1, '#d8cfb8'); // his mouth, under it all
+      }
+    } else if (antennaFree) { // a star topper, twinkling
+      const sc = '#f6c84c';
+      R(cx - 1, 14, 3, 3, sc); R(cx, 12, 1, 2, sc); R(cx - 3, 15, 2, 1, sc); R(cx + 2, 15, 2, 1, sc); R(cx - 2, 17, 1, 1, sc); R(cx + 2, 17, 1, 1, sc);
+      if (!calm() && t % 30 < 4) R(cx, 15, 1, 1, '#ffffff');
+    }
+  }
+  function costumeAsleep() { // slumped over: the hat's still on
+    const fe = festive(); if (!fe.santa) return;
+    R(48, 46, 22, 2, '#f3ead2');
+    [[0, 18], [1, 14], [2, 10], [3, 7], [4, 4]].forEach(([k, w]) => R(50 + k * 2, 45 - k, w, 1, '#d8432f'));
+    R(60, 39, 3, 3, '#f3ead2');
+  }
+  // the first session of a new year: balloons for the year, a party popper, and the usual
+  let newYearAt = -1e9, newYear = '';
+  function maybeNewYear() {
+    const d = new Date(nowMs());
+    if (festiveOverride !== 'newyear' && d.getMonth() !== 0) return;
+    const saved = (vscode.getState && vscode.getState()) || {}, y = String(d.getFullYear());
+    if (festiveOverride !== 'newyear' && saved.newYear === y) return;
+    if (vscode.setState) try { vscode.setState({ ...saved, newYear: y }); } catch (e) { /* fine */ }
+    newYear = festiveOverride === 'newyear' ? String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)) : y; newYearAt = t;
+    for (let i = 0; i < 26; i++) parts.push({ x: 102 + ox, y: 40, dx: rnd(-1.6, 0.4), dy: rnd(-2.4, -0.8), l: 26, c: pick(FEST_COLS), grav: 1 }); // the popper
+    say('bot', 'New year, same old Tock.', 32);
+    setTimeout(() => say('kettle', 'Time is a construct.', 28), 3400);
+  }
+  // once he's up and free each session: New Year if it's the first session of the year, and a ho ho ho on the
+  // first day of the Santa run
+  let festiveChecked = false;
+  function festiveHello() {
+    if (festiveChecked || !awake || seq || react || wakeT || !ambientOk()) return;
+    festiveChecked = true;
+    maybeNewYear();
+    const fe = festive(), saved = (vscode.getState && vscode.getState()) || {}, today = new Date(nowMs()).toDateString();
+    if (fe.santa && saved.santaHello !== today && t - newYearAt > 200) {
+      if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
+      say('bot', 'Ho ho ho!', 26);
+      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26), 2600);
+    }
+  }
+  function drawNewYear() {
+    const f = t - newYearAt; if (f < 0 || f > 120 || !newYear) return;
+    [...newYear].forEach((ch, i) => { // gold balloons, one digit each, drifting up
+      const bx = 62 + i * 11 + Math.round(Math.sin((t + i * 9) * 0.1) * 1.5), by = 64 - f * 0.7 - (i % 2) * 3;
+      if (by < -14) return;
+      R(bx, by + 9, 1, 6, '#c8c0a8'); // string
+      x.fillStyle = K; x.beginPath(); x.ellipse(bx + 0.5, by + 4.5, 4.5, 5.5, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#e8b83a'; x.beginPath(); x.ellipse(bx + 0.5, by + 4.5, 3.5, 4.5, 0, 0, Math.PI * 2); x.fill();
+      R(bx - 2, by + 1, 1, 2, '#fff4c0');
+      const g = GLYPH[ch]; if (g) for (let k = 0; k < 15; k++) if (g[k] === '1') R(bx - 1 + (k % 3), by + 2 + Math.floor(k / 3), 1, 1, '#7a5a10');
+    });
   }
 
   // ---------- parcels (installs) ----------
@@ -1393,6 +1538,7 @@
     R(41, 59, 3, 3, '#9aa3ad'); R(45, 60, 2, 2, BR); R(48, 59, 3, 3, '#b8453d'); R(52, 60, 3, 2, '#5a7ab8'); R(55, 59, 2, 3, '#9aa3ad');
     // bench
     R(34, 66, 104, 4, '#8a5a3a'); R(34, 70, 104, 1, K); R(34, 71, 104, 3, '#6b4630');
+    if (festive().xmas) tinsel(34, 137, 71, 2, 5); // along the front of the bench
     R(38, 74, 4, 24, '#5e3d2a'); R(130, 74, 4, 24, '#5e3d2a'); R(37, 97, 6, 1, K); R(129, 97, 6, 1, K);
     // a wee metal bin on the floor at the end of the bench, with anything that's gone in it poking out
     { const bx = 112, by = 84;
@@ -2428,6 +2574,7 @@
       case 'clock': clockOffset = m.offset || 0; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'hours': if (m.coreEnd >= 0) coreEnd = m.coreEnd; if (m.lateAfter >= 0) lateAfter = m.lateAfter; break;
       case 'visible': visible = !!m.on; break;
+      case 'festive': festiveOverride = m.what || null; if (m.what === 'newyear' && awake) maybeNewYear(); if (m.what === 'santa') festiveChecked = false; break;
       case 'motion': motion = m.mode || 'auto'; c.style.visibility = ''; break;
       case 'sun': sun = m.sun; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'event':
@@ -2459,7 +2606,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); window.__tockTest.douse = (by) => startDouse(by); } // jump the kettle's fuss on (tests only)
+  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); window.__tockTest.douse = (by) => startDouse(by); window.__tockTest.fest = () => ({ fe: festive(), dk, calm: calm(), bursts: bursts.length }); } // jump the kettle's fuss on (tests only)
   if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Christmas: from 1 December, tinsel on the window and bench, a wee tree on the sill with twinkling lights, a star on his antenna, and a Santa hat on the kettle. From the Monday of the week before Christmas week (before most people break up) he's Santa, beard and all, and the kettle's his elf.
+- Hogmanay evening: fireworks out the window.
+- The first session of a new year: gold balloons for the year, a party popper, "New year, same old Tock." The kettle thinks time is a construct.
+
 ## 1.2.0
 
 - He stops drawing while his panel is hidden or VS Code is minimised, and carries on where he was when you can see him again.
