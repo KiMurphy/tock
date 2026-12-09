@@ -4,6 +4,7 @@
 
 - New Year starts the moment you wind him up: popper, "Happy New Year!", and the year's balloons rising up in front of him. Then a resolution, the kettle's verdict, and back to creating value.
 - The fireworks are out in the sky now, behind the window frame.
+- In December his doomscrolling turns to cheerscrolling. The kettle signs off.
 
 ## 1.3.6
 

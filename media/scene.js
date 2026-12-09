@@ -1955,7 +1955,7 @@
         const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock'], 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
-        else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { say('bot', '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', "That's a bit dark.", 26), 3000); } }]);
+        else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26), 3000); } }]);
         else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', festive().xmas && Math.random() < 0.35 ? 'Sleigh!' : pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
         else if (what === 'affirm') run([
           { n: 30, pose: 'idle', start: () => say('bot', 'You can do this. You are a smart and capable robot.', 30) },
