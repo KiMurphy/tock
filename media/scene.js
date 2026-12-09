@@ -747,7 +747,7 @@
     const g = fb ? (t % 2 ? '#ffe9a0' : '#f6c84c') : t % 6 < 3 ? '#c8502a' : '#e07a34';
     R(0, 47, 15, 12, g); R(0, 51, 13, 6, fb ? '#ffffff' : '#f2a03c');
     if (fb && t % 2 === 0) parts.push({ x: 4 + Math.random() * 10, y: 46, dx: Math.random() - 0.3, dy: -0.8, l: 10, c: Math.random() < 0.5 ? '#f6c84c' : '#e07a34' });
-    if (!kHeld) {
+    if (kettleTrip()) { /* out on a job: drawn in front of everything, in drawHotfix */ } else if (!kHeld) {
       const fs = kettleStage(), whistling = fs === 3;
       const kj = (fs === 2 || whistling) && t % 2 ? 1 : 0;
       kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0);
@@ -1020,6 +1020,10 @@
       for (let cy = 0; cy < cf.length; cy++) for (let cx = 0; cx < cf[cy].length; cx++) {
         const ch = cf[cy][cx]; if (ch !== '.') R(73 + cx, 5 + cy, 1, 1, COG_COL[ch]);
       }
+    } else if (douse && douse.by === 'sprinkler' && t - douse.at < DOUSE.sprinkler) {
+      R(80, 14, 1, 8, K); R(77, 12, 7, 2, K); R(78, 12, 5, 1, '#c8ccd2'); R(79, 11, 3, 1, '#9aa3ad'); // a sprinkler head on his antenna
+      const side = Math.floor((t - douse.at) / 3) % 2 ? 1 : -1;
+      for (let i = 0; i < 2; i++) parts.push({ x: 80 + ox + side * 3, y: 12, dx: side * rnd(0.9, 2.2), dy: rnd(-1.4, -0.6), l: 22, c: pick(['#9ad0f0', '#d8eef8']), grav: 1 });
     } else if (discoT > 0) {
       R(80, 17, 1, 5, K); // a mirror ball on the end of his antenna
       R(77, 9, 7, 8, K); R(76, 10, 9, 6, K); R(77, 10, 7, 6, '#b8c0c8'); R(78, 9 + 1, 5, 6, '#b8c0c8');
@@ -1266,27 +1270,67 @@
   function leaveAngel() { if (angel && angel.leaveAt === undefined) angel.leaveAt = t; }
 
   // ---------- hotfix: the workshop's a wee bit on fire ----------
-  // On a branch with "hotfix" in its name: small flames along the bench and by the bin, smoke, a red tinge.
+  // On a branch with "hotfix" in its name: the bin's on fire, and so's the bench, a bit, with smoke and a red tinge.
   // After a minute it settles to embers; a failing test makes it flare up again. He's fine. It's fine.
-  let hotfix = false, hotAt = 0, hotFlare = -1e9;
-  const FIRES = [[36, 61], [131, 61], [109, 89], [126, 92]];
-  function hotHeat() { // 1 = blazing, ~0.3 = embers
+  // Leave the branch and it gets put out: his antenna turns into a sprinkler, or now and then the kettle does it.
+  let hotfix = false, hotAt = 0, hotFlare = -1e9, douse = null; // douse: { at, by: 'sprinkler' | 'kettle' }
+  const FIRES = [{ x: 118, y: 83, w: 9, h: 11, ember: true }, { x: 40, y: 65, w: 5, h: 7 }, { x: 130, y: 65, w: 5, h: 7, ember: true }];
+  const DOUSE = { sprinkler: 46, kettle: 70 };
+  function hotHeat() { // 1 = blazing, ~0.35 = embers, then down to nothing as it's put out
     if (!hotfix) return 0;
     const since = Math.min(t - hotAt, t - hotFlare);
-    return since < 600 ? 1 : since < 660 ? 1 - (since - 600) / 60 * 0.7 : 0.3;
+    let h = since < 600 ? 1 : since < 660 ? 1 - ((since - 600) / 60) * 0.65 : 0.35;
+    if (douse) { const k = (t - douse.at) / DOUSE[douse.by], start = douse.by === 'kettle' ? 0.45 : 0.15; h *= Math.max(0, 1 - Math.max(0, k - start) / (1 - start) * 1.2); }
+    return h;
+  }
+  function flame(fx, fy, w, h, i) { // a tongue of flame sitting on (fx, fy), flickering and leaning
+    for (let k = 0; k < h; k++) {
+      const q = k / h, lean = Math.round(Math.sin((t + i * 5) * 0.9 + k * 0.5) * q * 1.6);
+      const ww = Math.max(1, Math.round(w * Math.pow(1 - q, 0.75)));
+      const x0 = fx - Math.floor(ww / 2) + lean, y = fy - k;
+      R(x0, y, ww, 1, '#d8482a');
+      if (ww > 2 && q < 0.8) R(x0 + 1, y, ww - 2, 1, '#f2a03c');
+      if (ww > 4 && q < 0.55) R(x0 + 2, y, ww - 4, 1, '#f6d860');
+    }
   }
   function drawHotfix() {
-    const h = hotHeat(); if (!h) return;
-    x.save(); x.globalAlpha = 0.07 * h; R(0, 0, 160, 100, '#e0603a'); x.restore();
-    FIRES.forEach(([fx, fy], i) => {
-      if (h < 0.5 && i % 2) return; // embers: only some of them
-      const tall = Math.round((h > 0.5 ? 5 : 2) + ((t + i * 7) % 6 < 3 ? 1 : 0));
-      for (let k = 0; k < tall; k++) {
-        const w = Math.max(1, Math.round((tall - k) * 0.8)), wob = ((t + i * 3 + k) % 4 < 2) ? 0 : 1;
-        R(fx - Math.floor(w / 2) + wob - (k > tall / 2 ? 0 : 0), fy - k, w, 1, k < tall * 0.35 ? '#e0603a' : k < tall * 0.7 ? '#f2a03c' : '#f6c84c');
-      }
-      if (t % (h > 0.5 ? 6 : 12) === i % 6) parts.push({ x: fx, y: fy - tall, dx: rnd(-0.15, 0.15), dy: -0.35, l: 24, l0: 24, c: '#7a7070', cloud: 1, rs: 0.3 });
+    const trip = kettleTrip();
+    if (trip) { // the kettle off to the bin with its water (spout's on its left, so it tips that way)
+      x.save(); x.translate(trip.x + 5, trip.y + 4); x.rotate(-trip.tilt * 1.0); x.translate(-5, -4); kettle(0, 0, 'wide'); x.restore();
+      if (trip.tilt >= 1) for (let i = 0; i < 2; i++) parts.push({ x: trip.x + 2, y: trip.y + 9, dx: rnd(-0.1, 0.3), dy: rnd(0.3, 0.7), l: 12, c: pick(['#9ad0f0', '#d8eef8']), grav: 1 });
+    }
+    const heat = hotHeat();
+    if (!heat) { if (douse && t - douse.at > DOUSE[douse.by] + 4) { douse = null; hotfix = false; } return; }
+    x.save(); x.globalAlpha = 0.07 * heat; R(0, 0, 160, 100, '#e0603a'); x.restore();
+    FIRES.forEach((F, i) => {
+      if (heat < 0.6 && !F.ember) return; // embers: just the bin and a corner of the bench
+      const flick = (t + i * 7) % 5 < 2 ? 1 : 0;
+      const h = Math.max(2, Math.round(F.h * (0.35 + 0.65 * Math.min(1, heat)) + flick)), w = Math.max(2, Math.round(F.w * (0.6 + 0.4 * heat)));
+      flame(F.x, F.y, w, h, i);
+      if (w > 6) { flame(F.x - 3, F.y, w - 4, h - 3, i + 2); flame(F.x + 3, F.y, w - 4, h - 4, i + 4); } // the bin gets a few tongues
+      if (t % (heat > 0.6 ? 5 : 11) === i % 5) parts.push({ x: F.x, y: F.y - h, dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, l0: 26, c: '#6e6464', cloud: 1, rs: 0.35 });
+      if (heat > 0.6 && Math.random() < 0.06) parts.push({ x: F.x + rnd(-2, 2), y: F.y - h, dx: rnd(-0.4, 0.4), dy: rnd(-1, -0.5), l: 9, c: '#f6d860' }); // sparks
+      if (douse && Math.random() < 0.3) parts.push({ x: F.x + rnd(-3, 3), y: F.y - 2, dx: rnd(-0.2, 0.2), dy: rnd(-0.7, -0.3), l: 18, l0: 18, c: '#ffffff', cloud: 1, rs: 0.4 }); // hissing out
     });
+  }
+  // the kettle's run to the bin: hops over, tips up over it, hops back
+  function kettleTrip() {
+    if (!douse || douse.by !== 'kettle') return null;
+    const f = t - douse.at;
+    const hop = (x0, y0, x1, y1, k) => ({ x: Math.round(x0 + (x1 - x0) * k), y: Math.round(y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 14) });
+    if (f < 20) return { ...hop(4, 23, 121, 64, f / 20), tilt: 0 }; // over to the bin (just right of it: the spout's on its left)
+    if (f < 44) return { x: 121, y: 64, tilt: Math.min(1, (f - 20) / 6) }; // tips itself up over it
+    if (f < 64) return { ...hop(121, 64, 4, 23, (f - 44) / 20), tilt: 0 }; // and back
+    return null;
+  }
+  function startDouse(force) {
+    const by = force || (Math.random() < 0.25 ? 'kettle' : 'sprinkler');
+    douse = { at: t, by };
+    if (by === 'kettle') {
+      say('kettle', 'Stand back!', 20);
+      setTimeout(() => say('kettle', "You're welcome.", 26), 7200);
+    } else if (!seq && !react) run([{ n: 6, pose: 'freeze' }, { n: 38, pose: 'signal' }, { n: 4, pose: 'idle' }]);
+    setTimeout(() => { if (awake) say('bot', 'Phew.', 22); }, by === 'kettle' ? 5200 : 4600);
   }
 
   // ---------- parcels (installs) ----------
@@ -1982,14 +2026,14 @@
     },
     hotfix(m) { // on (or off) a hotfix branch
       const on = !!m.on;
-      if (on === hotfix) return;
+      if (on === hotfix && !(on && douse)) return;
+      if (on && douse) douse = null; // back on a hotfix mid-douse: it's still burning
       if (on) {
         hotfix = true; hotAt = t;
         if (awake) { say('bot', 'This is fine.', 30); setTimeout(() => { if (hotfix) say('kettle', 'It is not fine.', 26); }, 3000); }
-      } else {
-        hotfix = false;
-        for (const [fx, fy] of FIRES) for (let i = 0; i < 4; i++) parts.push({ x: fx + rnd(-2, 2), y: fy - 2, dx: rnd(-0.3, 0.3), dy: rnd(-0.6, -0.2), l: 20, l0: 20, c: '#8a8a8a', cloud: 1 });
-        if (awake) say('bot', 'Phew.', 22);
+      } else if (!douse) {
+        if (awake) startDouse(); // put it out
+        else { hotfix = false; } // asleep: it just goes out
       }
     },
     installStart() { // the first of any installs running: deliveries
@@ -2391,7 +2435,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); } // jump the kettle's fuss on (tests only)
+  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); window.__tockTest.douse = (by) => startDouse(by); } // jump the kettle's fuss on (tests only)
   if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.

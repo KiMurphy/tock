@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.9
+
+- The hotfix fire is a proper bin fire now, with flames on the bench too. Leave the branch and it gets put out: usually by a sprinkler on his antenna, now and then by the kettle.
+
 ## 1.1.8
 
 - Waking him in the middle of the night, or very early, gets a different greeting from him and the kettle (no more "Another day, eh?" at midnight).
