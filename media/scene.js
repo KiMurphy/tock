@@ -3017,7 +3017,7 @@
   // a sign-off. Celebrating, not measuring: no targets, no yesterday, nothing to beat. Click anywhere to put it away.
   let tally = null; // { counts, at, signoff } while it's up
   const TALLY_ROWS = [['shipped', 'ROBOTS SHIPPED'], ['commits', 'COMMITS'], ['pushes', 'PUSHES'], ['testsPassed', 'TEST RUNS PASSED'], ['buildsPassed', 'BUILDS PASSED'], ['fixed', 'THINGS FIXED'], ['teas', 'CUPS OF TEA']];
-  const SIGNOFFS = ['SO MUCH VALUE ADDED', 'KPIS THE HOUSE DOWN BOOTS', 'SYNERGY: ACHIEVED', 'SHAREHOLDERS DELIGHTED', 'THOUGHT LEADERSHIP: IDEATED AND ACTIONED.', 'MOVED THE NEEDLE. BOTH WAYS.', 'CIRCLED BACK. TOUCHED BASE.'];
+  const SIGNOFFS = ['SO MUCH VALUE ADDED', 'KPIS THE HOUSE DOWN BOOTS', 'SYNERGY: ACHIEVED', 'SHAREHOLDERS DELIGHTED', 'IDEAS IDEATED! ACTIONS ACTIONED!', 'NEW STATUS: THOUGHT LEADER', 'NEW STATUS: OFFICE LEGEND', 'MOVED THE NEEDLE. BOTH WAYS.', 'CIRCLED BACK. TOUCHED BASE.'];
   const overBoard = (cx, cy) => cx >= BOARD.x - 1 && cx <= BOARD.x + BOARD.w + 1 && cy >= BOARD.y - 1 && cy <= BOARD.y + BOARD.h + 2;
   function openTally() { tally = { counts: null, at: t, signoff: null }; post({ type: 'tallyAsk' }); [bb, kb, mb, rb].forEach((el) => { el.style.visibility = 'hidden'; }); }
   function closeTally() {
