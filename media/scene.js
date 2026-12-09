@@ -313,6 +313,14 @@
   }
   function kettle(kx, ky, face, lidUp) {
     const elf = santaNow(); // Santa week: the kettle's an elf, and green with it
+    if (holiKey() === 'halloween') { // a skull kettle: bone white, dark sockets
+      R(kx, ky, 11, 8, K); R(kx + 1, ky + 1, 9, 7, '#e8e2d2'); R(kx + 2, ky + 2, 2, 1, '#ffffff');
+      R(kx - 3, ky + 2, 3, 2, K); R(kx - 3, ky + 3, 2, 1, '#e8e2d2');
+      R(kx + 11, ky + 1, 3, 1, K); R(kx + 13, ky + 1, 1, 6, K); R(kx + 11, ky + 6, 3, 1, K);
+      R(kx + 4, ky - 2 - (lidUp ? 1 : 0), 3, 2, K);
+      R(kx + 2, ky + 3, 3, 2, K); R(kx + 6, ky + 3, 3, 2, K); R(kx + 5, ky + 5, 1, 1, K); [3, 5, 7].forEach((a) => R(kx + a, ky + 6, 1, 1, K));
+      return;
+    }
     R(kx, ky, 11, 8, K); R(kx + 1, ky + 1, 9, 7, elf ? mix('#3a8a4a', '#4aa85a', heat * 0.6) : mix('#c8744a', '#e0603a', heat * 0.6)); R(kx + 2, ky + 2, 2, 2, elf ? '#8ad09a' : '#e8a878');
     R(kx - 3, ky + 2, 3, 2, K); R(kx - 3, ky + 3, 2, 1, elf ? '#3a8a4a' : '#c8744a');
     R(kx + 11, ky + 1, 3, 1, K); R(kx + 13, ky + 1, 1, 6, K); R(kx + 11, ky + 6, 3, 1, K);
@@ -854,6 +862,7 @@
     R(69 + ll, 66, 7, 24, K); R(70 + ll, 66, 5, 23, legC()); R(84 - ll, 66, 7, 24, K); R(85 - ll, 66, 5, 23, legC());
     R(67 + ll, 88, 11, 4, K); R(68 + ll, 89, 9, 2, bootC()); R(82 - ll, 88, 11, 4, K); R(83 - ll, 89, 9, 2, bootC());
     R(68 + ll, 77, 9, 3, K); R(83 - ll, 77, 9, 3, K);
+    kilt(ll);
   }
   // Asleep: slumped side-on over the bench, facing the window, key up out of his back.
   function slumped() {
@@ -1046,7 +1055,7 @@
     if (pose === 'whistle') { L = [[64, 44], [62, 56], [70, 64]]; Rr = [[96, 44], [98, 56], [90, 64]]; x.translate(0, f % 10 < 5 ? 0 : 1); }
     if (pose === 'droop') { L = [[64, 46], [60, 58], [62, 64]]; Rr = [[96, 46], [100, 58], [98, 64]]; x.translate(0, 2); }
     R(63, 39, 34, 29, K); R(64, 40, 32, 27, BR); R(65, 41, 3, 25, BL);
-    if (site && awake) hiVis(); else if (santaNow()) santaSuit(64, 32, 40, 27, true); else [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD));
+    if (site && awake) hiVis(); else if (santaNow()) santaSuit(64, 32, 40, 27, true); else { [[68, 43], [92, 43], [68, 63], [92, 63]].forEach(([a, b]) => R(a, b, 1, 1, BD)); holiBody(); }
 
     const busy = pose === 'work';
     const cl = pose === 'dance' ? ['#f6c84c', '#e85a4a', '#7fd6e0', '#9cc07a'][f % 4]
@@ -1458,17 +1467,74 @@
   // and the kettle's his elf. Hogmanay evening: fireworks out the window. The first session of a new year:
   // balloons, a party popper, and "New year, same old Tock."
   let festiveOverride = null; // the preview can pretend it's a particular time of year
+  // ---------- the year's days out ----------
+  // Moving festivals from published tables (checked December 2026; the Eids are expected dates, which can move a day
+  // with the moon, so they show for two days). Months count from 0. Past the end of a table, that festival just
+  // doesn't show until it's extended.
+  const DIWALI = { 2026: [10, 8], 2027: [9, 29], 2028: [9, 17], 2029: [10, 5], 2030: [9, 26] }; // the main day (Lakshmi Puja)
+  const HANUKKAH = { 2026: [11, 4], 2027: [11, 24], 2028: [11, 12], 2029: [11, 1], 2030: [11, 20] }; // the evening of the first candle
+  const EID_FITR = { 2027: [2, 9], 2028: [1, 27], 2029: [1, 14], 2030: [1, 4], 2031: [0, 24] };
+  const LUNAR = { 2027: [1, 6, 'Goat'], 2028: [0, 26, 'Monkey'], 2029: [1, 13, 'Rooster'], 2030: [1, 3, 'Dog'], 2031: [0, 23, 'Pig'] };
+  const EID_ADHA = { 2027: [4, 16], 2028: [4, 5], 2029: [3, 24], 2030: [3, 13], 2031: [3, 2] };
+  const dayNo = (y, m, dd) => Math.round(Date.UTC(y, m, dd) / 864e5);
+  const dowOf = (n) => new Date(n * 864e5).getUTCDay(); // 0 Sunday .. 6 Saturday
+  const workdayOf = (n) => (dowOf(n) === 6 ? n - 1 : dowOf(n) === 0 ? n - 2 : n); // a weekend date: the Friday before
+  const DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function easterOf(y) { // Easter Sunday (the anonymous Gregorian computus)
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d2 = Math.floor(b / 4), e = b % 4, f2 = Math.floor((b + 8) / 25), g = Math.floor((b - f2 + 1) / 3);
+    const h = (19 * a + b - d2 - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m2 = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m2 + 114) / 31), day = ((h + l - 7 * m2 + 114) % 31) + 1;
+    return dayNo(y, month - 1, day);
+  }
+  // Which day out it is, if any: { key, n (Hanukkah's night), forDay (the weekday it's really on, if that's a weekend) }
+  function holidayOn(d) {
+    const y = d.getFullYear(), today = dayNo(y, d.getMonth(), d.getDate());
+    const on = (key, n0, extra) => { // a one-day thing: that day, or the Friday before if it's a weekend
+      if (today === n0) return Object.assign({ key }, extra);
+      if (today === workdayOf(n0) && today !== n0) return Object.assign({ key, forDay: DAYNAMES[dowOf(n0)] }, extra);
+      return null;
+    };
+    const span = (key, a, b, main, extra) => { // several days: from the workday before (if it starts on a weekend) to the end
+      if (today >= Math.min(a, workdayOf(a)) && today <= b) return Object.assign({ key }, main !== undefined && today < main && workdayOf(main) === today && main !== today ? { forDay: DAYNAMES[dowOf(main)] } : {}, extra);
+      return null;
+    };
+    const tab = (t2) => (t2[y] ? dayNo(y, t2[y][0], t2[y][1]) : null);
+    const all = []; // more than one can land together (Diwali and Halloween in 2027, Hanukkah and Christmas)
+    const add = (r) => { if (r) all.push(r); };
+    const hk = tab(HANUKKAH);
+    if (hk !== null && today >= hk && today <= hk + 7) all.push({ key: 'hanukkah', n: today - hk + 1 });
+    const dv = tab(DIWALI);
+    if (dv !== null) add(span('diwali', dv - 2, dv + 2, dv));
+    const ln = tab(LUNAR);
+    if (ln !== null) add(span('lunar', ln, ln + 6, ln, { animal: LUNAR[y][2] })); // New Year's day and the week after
+    const ef = tab(EID_FITR);
+    if (ef !== null) add(span('eidfitr', ef, ef + 1, ef));
+    const ea = tab(EID_ADHA);
+    if (ea !== null) add(span('eidadha', ea, ea + 1, ea));
+    const es = easterOf(y);
+    if (today >= es - 3 && today <= es + 1) all.push({ key: 'easter' }); // Thursday before Good Friday to Easter Monday
+    add(on('burns', dayNo(y, 0, 25))); add(on('standrew', dayNo(y, 10, 30))); add(on('halloween', dayNo(y, 9, 31))); add(on('bonfire', dayNo(y, 10, 5)));
+    if (today >= dayNo(y, 9, 24) && today < workdayOf(dayNo(y, 9, 31))) all.push({ key: 'spooky' }); // the week before Halloween: just the pumpkin
+    return all;
+  }
+  const HOLI_PREVIEW = { lunar: { animal: 'Goat' }, burns: {}, standrew: {}, halloween: {}, spooky: {}, bonfire: {}, easter: {}, diwali: {}, diwalifri: { forDay: 'Sunday' }, hanukkah: { n: 4 }, eidfitr: {}, eidadha: {} };
   function festive() {
+    if (festiveOverride && HOLI_PREVIEW[festiveOverride]) { const h = Object.assign({ key: festiveOverride.replace('fri', '') }, HOLI_PREVIEW[festiveOverride]); return { holi: h, holis: [h] }; }
     if (festiveOverride) return { xmas: festiveOverride === 'xmas' || festiveOverride === 'santa', santa: festiveOverride === 'santa', hogmanay: festiveOverride === 'hogmanay' };
     const d = new Date(nowMs()), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+    const holis = holidayOn(d), holi = holis[0];
     if (m === 11 && day <= 26) {
       const xmasDow = (new Date(y, 11, 25).getDay() + 6) % 7; // 0 = Monday
       const santaFrom = new Date(y, 11, 25 - xmasDow - 7); // the Monday of the week before Christmas week
-      return { xmas: true, santa: d >= santaFrom };
+      return { xmas: true, santa: d >= santaFrom, holi, holis };
     }
-    if (m === 11 && day === 31 && d.getHours() >= 17) return { hogmanay: true };
-    return {};
+    if (m === 11 && day === 31 && d.getHours() >= 17) return { hogmanay: true, holi, holis };
+    return holis.length ? { holi, holis } : {};
   }
+  // the one that dresses him: a costume day wins over a festival's decorations
+  const COSTUMED = ['halloween', 'standrew', 'burns', 'easter'];
+  const holiKey = () => { const hs = festive().holis || []; const c = hs.find((h) => COSTUMED.includes(h.key)); return c ? c.key : hs[0] ? hs[0].key : null; };
+  const holiHas = (k) => (festive().holis || []).some((h) => h.key === k);
   const FEST_COLS = ['#d8432f', '#f6c84c', '#3a9a52', '#5aa0e0', '#e8e6dc'];
   function tinsel(x0, x1, y, sag, phase) { // a strand of tinsel, looping between points, glinting
     for (let xx = x0; xx <= x1; xx++) {
@@ -1480,6 +1546,7 @@
   }
   function decorations() {
     const fe = festive();
+    (fe.holis || []).forEach(holiDecor);
     if (fe.xmas) {
       tinsel(WX - 2, WX + WW + 1, WY - 2, 2, 0); // along the top of the window
       // a wee tree on the sill, lights twinkling
@@ -1518,8 +1585,75 @@
     x.restore();
   }
   function fireworksBehind() {
+    if (holiHas('bonfire') || holiHas('diwali') || holiHas('lunar')) fireworksOut(1); // after dark
     if (festive().hogmanay) fireworksOut(1);
     else if (newYear && t - nyStart < 240) fireworksOut(2, true); // the New Year moment: fireworks, day or night
+  }
+  // the days out: something on the window sill (top at y 44), now and then something in the window
+  const SILL = WY + WH + 2;
+  function flame(fx, fy, i) { const w = calm() ? 0 : (t + i * 5) % 9 < 4 ? 0 : 1; R(fx, fy - 2 - w, 1, 2 + w, '#ffd23a'); R(fx, fy - 1, 1, 1, '#ff8a1e'); }
+  function holiDecor(h) {
+    if (!h) return;
+    const k = h.key;
+    if (k === 'halloween' || k === 'spooky') { // a jack-o'-lantern on the sill, glowing; a cobweb in the window's corner
+      const px = 118, py = SILL;
+      x.save(); x.globalAlpha = calm() ? 0.2 : 0.14 + 0.08 * ((t % 13) / 13); x.fillStyle = '#ffb040'; x.beginPath(); x.arc(px + 5, py - 4, 9, 0, Math.PI * 2); x.fill(); x.restore();
+      R(px, py - 8, 11, 8, K); R(px + 1, py - 7, 9, 6, '#e8741a'); R(px + 3, py - 7, 1, 6, '#c85a10'); R(px + 7, py - 7, 1, 6, '#c85a10');
+      R(px + 5, py - 10, 2, 3, '#3a6a2a'); // the stalk
+      R(px + 2, py - 6, 2, 2, '#ffd23a'); R(px + 7, py - 6, 2, 2, '#ffd23a'); R(px + 3, py - 3, 5, 1, '#ffd23a'); R(px + 4, py - 2, 1, 1, '#e8741a'); R(px + 6, py - 2, 1, 1, '#e8741a'); // the face, lit from inside
+      [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [0, 3], [0, 6], [3, 0], [6, 0], [1, 4], [2, 5], [4, 1], [5, 2]].forEach(([a, b]) => R(WX + a, WY + b, 1, 1, '#c8ccd4'));
+    }
+    if (k === 'burns') { // a haggis on a plate on the sill, a sprig of heather
+      const hx = 116, hy = SILL;
+      R(hx - 2, hy - 2, 18, 2, K); R(hx - 1, hy - 2, 16, 1, '#f3ead2');
+      R(hx + 1, hy - 8, 12, 6, K); R(hx + 2, hy - 7, 10, 4, '#7a4a2a'); R(hx + 3, hy - 7, 4, 1, '#9a6a42'); R(hx + 6, hy - 9, 2, 2, K); // tied at the top
+      R(hx + 14, hy - 6, 1, 4, '#3a6a2a'); R(hx + 13, hy - 7, 3, 2, '#b06ab0');
+    }
+    if (k === 'standrew') { // a wee saltire on a stick, on the sill
+      const fx = 120, fy = SILL;
+      R(fx, fy - 14, 1, 14, '#6b4630');
+      R(fx + 1, fy - 14, 13, 9, K); R(fx + 2, fy - 13, 11, 7, '#1a5ab8');
+      for (let i = 0; i < 7; i++) { R(fx + 2 + Math.round(i * 11 / 7), fy - 13 + i, 2, 1, '#ffffff'); R(fx + 11 - Math.round(i * 11 / 7), fy - 13 + i, 2, 1, '#ffffff'); }
+    }
+    if (k === 'easter') { // a chocolate egg with a ribbon, and two wee painted ones
+      const ex = 118, ey = SILL;
+      R(ex + 1, ey - 10, 7, 1, K); R(ex, ey - 9, 9, 9, K); R(ex + 1, ey - 9, 7, 9, '#6a3a1e'); R(ex + 2, ey - 8, 2, 3, '#8a5a32'); R(ex + 1, ey - 5, 7, 1, '#e8b83a'); R(ex + 3, ey - 6, 3, 1, '#e8b83a');
+      [[ex + 12, '#9ad0f0'], [ex + 18, '#f0a8c8']].forEach(([px, col]) => { R(px, ey - 6, 5, 6, K); R(px + 1, ey - 5, 3, 5, col); R(px + 1, ey - 3, 3, 1, '#ffffff'); });
+    }
+    if (k === 'diwali') { // a row of diyas along the sill, little flames flickering
+      for (let i = 0; i < 5; i++) { const dx = 104 + i * 8, dy = SILL; R(dx, dy - 3, 6, 3, K); R(dx + 1, dy - 3, 4, 2, '#c8642a'); R(dx + 1, dy - 3, 4, 1, '#e08a4a'); flame(dx + 3, dy - 3, i); }
+      x.save(); x.globalAlpha = 0.12; x.fillStyle = '#ffc860'; x.fillRect(WX - 4, SILL - 8, WW + 8, 8); x.restore();
+    }
+    if (k === 'hanukkah') { // a menorah on the sill: eight branches and the taller shamash, a candle lit for each night so far
+      const cx = 124, by = SILL, n = Math.max(1, Math.min(8, h.n || 1));
+      R(cx - 4, by - 2, 9, 2, '#c8a24a'); R(cx, by - 8, 1, 6, '#c8a24a'); R(cx - 14, by - 9, 29, 1, '#c8a24a');
+      [-14, -11, -8, -5, 0, 5, 8, 11, 14].forEach((off, i) => {
+        const sham = i === 4, bx = cx + off, top = sham ? by - 15 : by - 13;
+        const rank = i > 4 ? 9 - i : 8 - i; // candles go in from the right, one more each night
+        R(bx - 1, by - 10, 3, 1, '#c8a24a'); // the cup
+        if (!sham && rank > n) return;
+        R(bx, top, 1, (by - 10) - top, sham ? '#f3ead2' : '#9ad0f0');
+        flame(bx, top, i);
+      });
+    }
+    if (k === 'lunar') { // red lanterns hanging in the window, gold tassels swaying
+      [[WX + 9, 7], [WX + 30, 11]].forEach(([lx, drop], i) => {
+        const sway = calm() ? 0 : Math.round(Math.sin(t * 0.05 + i * 2));
+        R(lx + 3, WY, 1, drop, '#c8a24a');
+        const ly = WY + drop;
+        R(lx + 1, ly, 5, 1, '#c8a24a'); R(lx, ly + 1, 7, 7, K); R(lx + 1, ly + 1, 5, 6, '#d8302a'); R(lx, ly + 3, 7, 1, K); R(lx + 2, ly + 1, 1, 6, '#f05a48'); R(lx + 1, ly + 7, 5, 1, '#c8a24a');
+        R(lx + 3 + sway, ly + 8, 1, 4, '#f6c84c');
+      });
+    }
+    if (k === 'eidfitr' || k === 'eidadha') { // a crescent and star hanging in the window, a lantern glowing on the sill
+      const mx = WX + 28, my = WY + 6;
+      R(mx, my - 6, 1, 4, '#c8c0a8');
+      x.save(); x.fillStyle = '#f6d36b'; x.beginPath(); x.arc(mx + 0.5, my + 3, 4, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(mx + 2.5, my + 2, 3.4, 0, Math.PI * 2); x.fill(); x.restore();
+      R(mx + 5, my + 1, 1, 3, '#f6d36b'); R(mx + 4, my + 2, 3, 1, '#f6d36b');
+      const lx = 112, ly = SILL;
+      x.save(); x.globalAlpha = calm() ? 0.2 : 0.14 + 0.06 * Math.sin(t * 0.1); x.fillStyle = '#ffc860'; x.beginPath(); x.arc(lx + 3.5, ly - 6, 8, 0, Math.PI * 2); x.fill(); x.restore();
+      R(lx + 2, ly - 14, 3, 2, '#c8a24a'); R(lx, ly - 12, 7, 12, K); R(lx + 1, ly - 11, 5, 10, '#ffd88a'); R(lx + 3, ly - 11, 1, 10, '#c8a24a'); R(lx + 1, ly - 7, 5, 1, '#c8a24a'); R(lx - 1, ly - 1, 9, 1, '#c8a24a');
+    }
   }
   // fireworks out the window, after dark (Hogmanay; later Bonfire Night and Diwali)
   let bursts = [];
@@ -1561,7 +1695,9 @@
   let limbCol = null; // arms in the suit's red
   const santaNow = () => !!festive().santa;
   function costumeHead(cx, side, antennaFree) { // drawn with his head, so it goes wherever his head goes (spins included)
-    const fe = festive(); if (!fe.xmas) return;
+    const fe = festive();
+    if (fe.holis) holiHead(holiKey(), cx, side, antennaFree);
+    if (!fe.xmas) return;
     if (fe.santa) {
       const bw = side ? 24 : 28; R(cx - bw / 2, 21, bw, 2, TRIM); // the hat's white band, low on his head (narrower side-on)
       [[0, 22], [1, 16], [2, 10], [3, 5]].forEach(([k, w]) => R(cx - Math.floor(w / 2), 20 - k, w, 1, SUIT)); // the crown of the hat
@@ -1580,6 +1716,46 @@
       STAR.forEach((row, ry) => [...row].forEach((ch, rx) => { if (ch === '#') R(cx - 3 + rx, 10 + ry, 1, 1, (rx === 3 && ry >= 2 && ry <= 4) ? '#ffffff' : '#fff0b8'); }));
       R(cx, 17, 1, 4, K); // the antenna it's sitting on
     }
+  }
+  const TARTAN = (px, py) => ((px % 4 === 0 || py % 4 === 0) ? ((px + py) % 8 < 4 ? '#c0392b' : '#2a4a8a') : (Math.floor(px / 4) + Math.floor(py / 4)) % 2 ? '#2f6a4a' : '#24583c');
+  function holiHead(k, cx, side, antennaFree) {
+    if (k === 'easter') { // bunny ears, his antenna between them
+      [[cx - 10, -1], [cx + 4, 1]].forEach(([ex, lean]) => { // tall, leaning out a touch at the top, pink inside
+        for (let i = 0; i < 16; i++) { const xx = ex + Math.round(lean * (15 - i) / 8); R(xx - 1, 5 + i, 7, 1, K); R(xx, 5 + i, 5, 1, '#f3ead2'); if (i > 2 && i < 14) R(xx + 1, 5 + i, 3, 1, '#f0a8c8'); }
+        R(ex + (lean > 0 ? 2 : -2), 4, 5, 1, K); });
+      R(cx - 12, 19, 25, 3, K); R(cx - 11, 20, 23, 1, '#f3ead2'); // the headband
+    }
+    if (k === 'burns') { // a tam o' shanter, set at an angle, the toorie on top (his antenna through it)
+      const off = side ? 0 : -2;
+      R(cx - 12 + off, 19, 22, 3, K); R(cx - 11 + off, 19, 20, 2, '#2a4a8a'); R(cx - 11 + off, 20, 20, 1, '#c0392b');
+      R(cx - 9 + off, 16, 17, 3, K); R(cx - 8 + off, 17, 15, 2, '#2a4a8a');
+      if (antennaFree) { R(cx, 13, 1, 3, K); R(cx - 2, 10, 5, 4, K); R(cx - 1, 11, 3, 2, '#d8432f'); }
+    }
+    if (side) return; // the face paint is for facing you
+    if (k === 'standrew') { // blue woad over one side of his face
+      x.save(); x.globalAlpha = 0.6; R(cx - 10, 22, 10, 16, '#2a5ad0'); x.restore();
+      R(cx - 10, 22, 10, 1, '#4a7ae0');
+    }
+    if (k === 'halloween') { // skeleton face paint: a white skull, dark sockets round his eyes, a stitched-on grin
+      x.save(); x.globalAlpha = 0.92; R(cx - 10, 22, 20, 16, '#ece6d6'); x.restore();
+      R(cx - 9, 25, 6, 6, K); R(cx + 3, 25, 6, 6, K); R(cx - 7, 27, 2, 2, '#9ad0f0'); R(cx + 5, 27, 2, 2, '#9ad0f0'); // sockets, eyes glinting in them
+      R(cx - 1, 31, 2, 2, K);
+      R(cx - 6, 34, 12, 1, K); for (let i = 0; i < 6; i++) R(cx - 5 + i * 2, 33, 1, 3, K);
+    }
+  }
+  function holiBody() { // over his body, facing you
+    const k = holiKey();
+    if (k === 'halloween') { // ribs painted down each side, round the hatch
+      for (let i = 0; i < 4; i++) { R(66, 44 + i * 5, 8, 2, '#ece6d6'); R(86, 44 + i * 5, 8, 2, '#ece6d6'); }
+      R(79, 42, 2, 4, '#ece6d6'); R(79, 59, 2, 7, '#ece6d6');
+    }
+    if (k === 'standrew') { for (let i = 0; i < 26; i++) { R(66 + i, 41 + Math.round(i * 0.9), 4, 3, TARTAN(i, Math.round(i * 0.9))); } } // a tartan sash, shoulder to hip
+  }
+  function kilt(ll) { // in the front view, over his legs: tartan to the knee
+    if (holiKey() !== 'standrew') return;
+    R(66, 66, 29, 14, K);
+    for (let yy = 66; yy < 79; yy++) for (let xx = 67; xx < 94; xx++) R(xx, yy, 1, 1, TARTAN(xx, yy));
+    for (let xx = 69; xx < 93; xx += 3) R(xx, 72, 1, 7, '#1c4a30'); // the pleats
   }
   function santaSuit(x0, w, y0, h, open) { // over his body: red, trimmed in white, open down the front if open
     R(x0, y0, w, h, SUIT); R(x0 + 1, y0 + 1, 3, h - 2, SUIT_L);
@@ -1734,12 +1910,41 @@
     festiveChecked = true;
     maybeNewYear();
     const fe = festive(), saved = (vscode.getState && vscode.getState()) || {}, today = new Date(nowMs()).toDateString();
+    const due = (fe.holis || []).filter((h) => (saved.holiHello || {})[h.key] !== h.key + new Date(nowMs()).getFullYear());
+    if (due.length && !festiveOverride && t - nyStart > 200) { // each day out greeted once a year; two on one day, a few seconds apart
+      const hh = { ...(saved.holiHello || {}) }; due.forEach((h) => { hh[h.key] = h.key + new Date(nowMs()).getFullYear(); });
+      if (vscode.setState) try { vscode.setState({ ...saved, holiHello: hh }); } catch (e) { /* fine */ }
+      due.forEach((h, i) => setTimeout(() => holiHello(h), i * 7000));
+      return;
+    }
     if (fe.santa && saved.santaHello !== today && t - nyStart > 200) {
       if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
       say('bot', 'Ho ho ho!', 26);
       setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26), 2600);
     }
   }
+  function holiHello(h) {
+    const k = h.key, ahead = h.forDay ? ' for ' + h.forDay : ''; // "Happy Diwali for Sunday!"
+    const pair = (a, b) => { say('bot', a, 30); setTimeout(() => say('kettle', b, 28), 3000); };
+    nextDaydream = Math.max(nextDaydream, t + 120);
+    if (k === 'burns') pair("Fair fa' your honest, sonsie face, great chieftain o' the puddin-race!", "It's a haggis.");
+    else if (k === 'standrew') pair("They may take our tickets, but they'll never take our FREEDOM!", "Wash that off before stand-up.");
+    else if (k === 'halloween') pair('Boo! I am a terrifying skeleton.', 'Terrifying.');
+    else if (k === 'spooky') pair('Spooky season!', "It's October.");
+    else if (k === 'bonfire') pair('Fireworks tonight!', 'Remember, remember, the fifth of November.');
+    else if (k === 'easter') pair('Hoppy Easter!', 'No.');
+    else if (k === 'diwali') pair('Happy Diwali' + ahead + '!', 'Happy Diwali! The lights look lovely.');
+    else if (k === 'hanukkah') pair('Happy Hanukkah!', 'Chag sameach!');
+    else if (k === 'lunar') pair('Happy Lunar New Year' + ahead + '! Year of the ' + (h.animal || 'Goat') + '!', 'Xin nian kuai le!');
+    else if (k === 'eidfitr' || k === 'eidadha') pair('Eid Mubarak' + ahead + '!', 'Eid Mubarak!');
+  }
+  // a few extra lines for the sillier days out, in among his thinking
+  const HOLI_QUIPS = {
+    halloween: [["I've got a bone to pick with this codebase.", 'Groan.'], ['Trick or treat?', 'Trick.'], ["I'm dead serious about this ticket.", 'Stop.']],
+    easter: [['This code is eggs-cellent.', 'Stop.'], ["I'm on a roll. Like an egg.", "That's not how eggs work."]],
+    standrew: [['Och aye the noo!', 'Nobody says that.']],
+    burns: [["Wee, sleekit, cow'rin, tim'rous beastie...", "That's a different poem."]],
+  };
   let popped = -1e9;
   function popBurst() { // out of the popper's mouth, up and to the right
     const px = 106 + ox, py = 18;
@@ -2148,7 +2353,7 @@
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
-        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []), 'think');
+        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []).concat(HOLI_QUIPS[holiKey()] ? ['holiquip', 'holiquip'] : []), 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26), 3000); } }]);
@@ -2212,6 +2417,7 @@
           else { say('bot', line, 32); setTimeout(() => say('kettle', reply, 26), 3400); }
         }
         else if (what === 'spikedisco') run(spikeDisco(false));
+        else if (what === 'holiquip') { const qs = HOLI_QUIPS[holiKey()] || []; if (qs.length) { const line = pickNew(qs.map((q) => q[0]), 'holiquip'), reply = qs.find((q) => q[0] === line)[1]; say('bot', line, 30); setTimeout(() => say('kettle', reply, 24), 3000); } }
         else if (what === 'cogitate') run([
           { n: 40, pose: 'think', start: () => say('bot', 'Putting the cog in cogitating...', 34) }, // with the cog up, turning
           { n: 34, pose: 'glance', start: () => say('bot', '...It works better written down.', 30) },
@@ -2984,7 +3190,7 @@
       case 'visible': visible = !!m.on; break;
       case 'sleigh': sleighPast(true); break;
       case 'day': dayOverride = m.what || null; if (m.what) try { const sv = (vscode.getState && vscode.getState()) || {}; delete sv.dayHello; vscode.setState && vscode.setState(sv); } catch (e) { /* fine */ } break;
-      case 'festive': festiveOverride = m.what || null; if (m.what === 'newyear' && awake) maybeNewYear(); if (m.what === 'santa') festiveChecked = false; break;
+      case 'festive': festiveOverride = m.what || null; if (m.what === 'newyear' && awake) maybeNewYear(); if (m.what === 'santa') festiveChecked = false; if (HOLI_PREVIEW[m.what] && awake) holiHello(festive().holi); break;
       case 'motion': motion = m.mode || 'auto'; c.style.visibility = ''; break;
       case 'sun': sun = m.sun; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'event':

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.12
+
+- Days out through the year, each with something on the window sill, a word from him and the kettle (once a year), and for some a costume:
+  - Burns Night: a haggis, a tam o' shanter, and the Address.
+  - Lunar New Year: red lanterns in the window, fireworks after dark, and the year's animal.
+  - Easter: bunny ears and chocolate eggs, Thursday to Easter Monday.
+  - Eid al-Fitr and Eid al-Adha: a crescent and star in the window and a lantern on the sill, for two days (the dates are expected ones and can move a day with the moon).
+  - Halloween: a pumpkin on the sill the week before; on the day, skeleton face paint, painted ribs and a skull kettle.
+  - Diwali: diyas along the sill and fireworks after dark, through the five days.
+  - Bonfire Night: fireworks after dark.
+  - St Andrew's Day: a kilt, a tartan sash, blue woad and a saltire.
+  - Hanukkah: a menorah, with a candle lit for each night.
+- One at the weekend is marked on the Friday ("Happy Diwali for Sunday!"). Two on one day both show.
+- The preview's Season list has all of them.
+
 ## 1.3.11
 
 - Today's tally: click the blackboard and it fills the panel with what got done today, in chalk tally marks (robots shipped, commits, pushes, test runs and builds that passed, things fixed, cups of tea), and a sign-off. No targets, no comparisons. A chalk cross in the corner (or a click anywhere) puts it away. The first time you clock off, the kettle points it out.
