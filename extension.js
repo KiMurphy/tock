@@ -910,7 +910,7 @@ function isInstall(label) {
   try { return new RegExp(cfg().get('installCommandPattern') || INSTALL_DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
 const BUILD_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?build\\b|\\b(turbo|nx|lerna)\\s+(run\\s+)?(\\S+:)?build\\b|^\\s*(npx\\s+)?tsc\\b(?!.*(--watch|-w\\b))|\\b(vite|next|nuxt|astro|ng|remix|svelte-kit|parcel)\\s+build\\b|\\b(webpack|rollup)\\b(?!.*(--watch|serve))|\\besbuild\\b(?!.*--(watch|serve))|\\bcargo\\s+build\\b|\\bgo\\s+build\\b|\\bdotnet\\s+(build|publish)\\b|\\b(mvnw?)\\s+(compile|package)\\b|\\bgradlew?\\s+(build|assemble)\\b|^\\s*make\\b|\\bvsce\\s+package\\b|\\bdocker\\s+(compose\\s+)?build\\b';
-const SERVE_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?(dev|start|serve)\\b|^\\s*(npx\\s+)?(vite|next\\s+dev|nuxt\\s+dev|astro\\s+dev|ng\\s+serve|remix\\s+dev)\\b|\\bnodemon\\b|\\bflask\\s+run\\b|\\bmanage\\.py\\s+runserver\\b|\\buvicorn\\b|\\brails\\s+s(erver)?\\b|\\bdotnet\\s+(run|watch)\\b|\\bcargo\\s+run\\b|\\bgo\\s+run\\b|\\bdocker\\s+compose\\s+up\\b';
+const SERVE_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?(dev|start|serve|preview|mocks?)\\b|(^|\\s)(npx\\s+)?(vite|next\\s+(dev|start)|nuxt\\s+dev|astro\\s+dev|ng\\s+serve|remix\\s+dev)\\b|\\b(json-server|mockoon-cli|wiremock|prism\\s+mock)\\b|\\bnodemon\\b|\\bflask\\s+run\\b|\\bmanage\\.py\\s+runserver\\b|\\buvicorn\\b|\\brails\\s+s(erver)?\\b|\\bdotnet\\s+(run|watch)\\b|\\bcargo\\s+run\\b|\\bgo\\s+run\\b|\\bdocker\\s+compose\\s+up\\b';
 const matches = (key, def) => (label) => { try { return new RegExp(cfg().get(key) || def, 'i').test(label); } catch (_) { return false; } };
 const isBuild = matches('buildCommandPattern', BUILD_DEFAULT), isServe = matches('runCommandPattern', SERVE_DEFAULT);
 // What a command or task is: a test run, an install, a build, an app starting up, or none of those. Each part of a chained command is looked at on
@@ -918,7 +918,9 @@ const isBuild = matches('buildCommandPattern', BUILD_DEFAULT), isServe = matches
 // `npm ci && npm test` is a test run.
 function kindOf(label) {
   const parts = String(label).split(/&&|\|\||;/);
-  if (parts.some((p) => !isInstall(p) && isTestRun(p))) return 'test';
+  // a run that only mentions test as its mode or environment (`npm run dev:test`, `NODE_ENV=test npm start`,
+  // `npm run build:test`) is your app or a build, not a test run
+  if (parts.some((p) => !isInstall(p) && !isServe(p) && !isBuild(p) && isTestRun(p))) return 'test';
   if (parts.some((p) => !isInstall(p) && isBuild(p))) return 'build';
   if (parts.some(isInstall)) return 'install';
   if (parts.some(isServe)) return 'serve';

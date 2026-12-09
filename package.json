@@ -139,7 +139,7 @@
         "tock.runCommandPattern": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Regex for commands that start your app (\"It's alive!\"). Leave empty for the built-in list: `npm run dev`, `npm start`, `vite`, `next dev`, `cargo run`, `dotnet run`, Flask, Django, uvicorn and more."
+          "markdownDescription": "Regex for commands that start your app (\"It's alive!\"). Leave empty for the built-in list: `npm run dev`, `npm start` (including test and mock modes like `npm run dev:test` or `NODE_ENV=test npm start`), `npm run mock`, `vite`, `next dev`, json-server, `cargo run`, `dotnet run`, Flask, Django, uvicorn and more."
         },
         "tock.mainBranches": {
           "type": "array",
