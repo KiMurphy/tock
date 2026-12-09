@@ -50,5 +50,13 @@ const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchF
   if (openCb) openCb(other);
   skew += 10000; type(); type();
   console.log('second repo on develop, editing yours:', flags() || 'nothing');
+  // done, then back editing on the same branch (review changes): it comes back in, but not straight away
+  set({ name: 'feat/ENG-9-review' }); skew += 10000;
+  wv.r({ type: 'ticketDone' });
+  sent.length = 0; skew += 20000; type(); type();
+  const ev = () => sent.filter((m) => m.type === 'event' && m.name === 'recall').length;
+  console.log('editing just after done:', ev() ? 'reopened (too soon)' : 'stays done');
+  skew += 60000; type(); type();
+  console.log('editing a while after done:', ev() ? 'reopened' : 'stays done (wrong)');
   process.exit(0);
 })();

@@ -385,11 +385,12 @@ function ship(id, why, wake) {
   const b = s.builds[id];
   if (!b) return false;
   delete s.builds[id];
-  for (const [br, tid] of Object.entries(s.branchMap)) if (tid === id) delete s.branchMap[br];
+  let paired = null;
+  for (const [br, tid] of Object.entries(s.branchMap)) if (tid === id) { paired = br; delete s.branchMap[br]; }
   const wasCurrent = s.current === id;
   if (wasCurrent) s.current = null;
   s.outside = (s.outside || []).concat(b.type).slice(-5);
-  s.done = (s.done || []).filter((d) => d.id !== id).concat(Object.assign({ id }, b)).slice(-5);
+  s.done = (s.done || []).filter((d) => d.id !== id).concat(Object.assign({ id }, b, { doneAt: Date.now() }, !b.branch && paired ? { branch: paired } : {})).slice(-5);
   setState(s);
   log(`${id} done (${why}): the ${TYPE_NAMES[b.type]} walks out the door`);
   sendEvent('ship', { robot: b.type, fromBench: wasCurrent, crate: crateList(s), wake: !!wake });
@@ -487,6 +488,7 @@ function onEdit(e) {
 
   if (looksTyped(e, now) && agentOn) { agentOn = false; agentBurst = 0; agentUntil = 0; agentFiles.clear(); log("Agent: you're typing again, so that run is over"); sendEvent('agent', { on: false }); }
   flagBranchIfMain(doc);
+  reopenIfEditingDone(doc);
   const uri = doc.uri.toString();
   // Errors already in a file before you touched it don't count: note them the first time you edit it
   if (!baseline.has(uri)) baseline.set(uri, new Set(errorsIn(doc.uri).map(errKey)));
@@ -657,6 +659,19 @@ function branchOf(uri) {
   if (!gitApi || !gitApi.getRepository || !uri) return currentBranch;
   const r = gitApi.getRepository(uri);
   return r && r.state && r.state.HEAD ? r.state.HEAD.name || null : null;
+}
+// Marked a ticket done, then you're back editing on its branch (review changes, say): it isn't done after all.
+// The robot comes back in through the door and the ticket goes back up. Not in the first minute after marking
+// it done (finishing touches), and not if you've started another ticket since.
+function reopenIfEditingDone(doc) {
+  if (!currentBranch || isMain(currentBranch) || !doc || branchOf(doc.uri) !== currentBranch) return;
+  const s = getState();
+  if (s.current) return;
+  const key = (currentBranch.match(ticketRe()) || [])[0];
+  const d = (s.done || []).find((x) => (key ? x.id === key : x.branch === currentBranch));
+  if (!d || Date.now() - (d.doneAt || 0) < 60000) return;
+  log(`Editing on ${currentBranch} again after ${d.id} was marked done (review changes?): it comes back in`);
+  setCurrent(d.id, {});
 }
 function flagBranchIfMain(doc) {
   const branch = doc ? branchOf(doc.uri) : currentBranch;

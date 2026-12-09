@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.15
+
+- Marked a ticket done, then back editing on its branch (review changes, say)? The robot comes back in through the door and the ticket goes back on the board. Not in the first minute after marking it done, and not if you've started another ticket since.
+
 ## 1.1.14
 
 - His idle chatter (mutters, daydreams, the kettle's time-of-day remarks, nodding off) waits for a quiet moment: nobody mid-line, and a little while after anything happens, so it no longer lands in the middle of a push, a merge or the like.
