@@ -1625,9 +1625,9 @@
       x.save(); x.globalAlpha = 0.12; x.fillStyle = '#ffc860'; x.fillRect(WX - 4, SILL - 8, WW + 8, 8); x.restore();
     }
     if (k === 'hanukkah') { // a menorah on the sill: eight candles on four nested semicircular arms and the taller shamash in the middle; one more lit each night, filling from the right
-      const cx = 124, by = SILL, top = by - 13, n = Math.max(1, Math.min(8, h.n || 1)), G = '#d8b04a', GD = '#a8802a';
-      R(cx - 4, by - 2, 9, 2, GD); R(cx - 3, by - 3, 7, 1, G); R(cx, top, 1, by - 3 - top, G); // base and stem
-      [3, 6, 9, 12].forEach((r) => { // each arm: a U from the left candle down round to the right one
+      const cx = 124, by = SILL, top = by - 11, n = Math.max(1, Math.min(8, h.n || 1)), G = '#d8b04a', GD = '#a8802a';
+      R(cx - 3, by - 2, 7, 2, GD); R(cx - 2, by - 3, 5, 1, G); R(cx, top, 1, by - 3 - top, G); // base and stem
+      [3, 5, 8, 10].forEach((r) => { // each arm: a U from the left candle down round to the right one
         const d = Math.round(r * 0.6); let py = null;
         for (let xx = -r; xx <= r; xx++) {
           const yy = top + Math.round(d * Math.sqrt(Math.max(0, 1 - (xx / r) * (xx / r))));
@@ -1635,13 +1635,13 @@
           R(cx + xx, from, 1, to - from + 1, xx < 0 ? G : GD); py = yy;
         }
       });
-      [-12, -9, -6, -3, 3, 6, 9, 12].forEach((off, i) => { // the cups and candles, all eight
+      [-10, -8, -5, -3, 3, 5, 8, 10].forEach((off, i) => { // the cups and candles, all eight
         const bx = cx + off, rank = 8 - i; // rightmost is the first night
         R(bx - 1, top - 1, 3, 1, G);
-        R(bx, top - 6, 1, 5, i % 2 ? '#e8eef8' : '#9ad0f0');
-        if (rank <= n) flame(bx, top - 6, i);
+        R(bx, top - 5, 1, 4, i % 2 ? '#e8eef8' : '#9ad0f0');
+        if (rank <= n) flame(bx, top - 5, i);
       });
-      R(cx - 1, top - 4, 3, 1, G); R(cx, top - 3, 1, 3, G); R(cx, top - 9, 1, 5, '#f3ead2'); flame(cx, top - 9, 9); // the shamash, raised, always lit
+      R(cx - 1, top - 3, 3, 1, G); R(cx, top - 2, 1, 2, G); R(cx, top - 7, 1, 4, '#f3ead2'); flame(cx, top - 7, 9); // the shamash, raised, always lit
     }
     if (k === 'lunar') { // red lanterns hanging in the window, gold tassels swaying
       [[WX + 9, 7], [WX + 30, 11]].forEach(([lx, drop], i) => {
