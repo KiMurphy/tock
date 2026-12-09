@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.13
+
+- Fixed: with more than one git repository in the window, he could chalk up "DEVELOP!" while you were on your own branch (for instance when VS Code opened a second repo partway through, as an AI agent touched a file in it). The branch now comes from the repo the edited file is in, and a repo that opens later doesn't take over.
+
 ## 1.1.12
 
 - Taking on a hotfix ticket, he says it in one: "HOT-41. This is fine." And no daydreaming before the kettle's had its say.

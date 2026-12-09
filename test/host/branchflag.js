@@ -3,7 +3,9 @@ const on = (n) => (fn) => { (L[n] ||= []).push(fn); return { dispose() {} }; };
 const store = () => { const m = new Map(); return { get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); } }; };
 let provider; const repoCbs = [];
 const repo = { rootUri: { fsPath: '/w' }, state: { HEAD: { name: 'feat/ENG-5-x', commit: 'a1', ahead: 0, behind: 0, upstream: undefined }, refs: [], onDidChange: (f) => { repoCbs.push(f); return { dispose() {} }; } } };
-const gitApi = { repositories: [repo], onDidOpenRepository: () => ({ dispose() {} }) };
+let openCb = null;
+const other = { rootUri: { fsPath: '/other', toString: () => 'file:///other' }, state: { HEAD: { name: 'develop', commit: 'o1', ahead: 0 }, mergeChanges: [], onDidChange: () => ({ dispose() {} }) }, getConfig: async () => '', getCommit: async () => ({ parents: ['a'], authorEmail: '' }) };
+const gitApi = { repositories: [repo], onDidOpenRepository: (cb) => { openCb = cb; return { dispose() {} }; }, getRepository: (uri) => (String(uri.fsPath || '').startsWith('/other') ? other : repo) };
 const vscode = { window: { state: { focused: true }, activeTextEditor: null, registerWebviewViewProvider: (i, p) => { provider = p; return { dispose() {} }; }, createOutputChannel: () => ({ appendLine: (l) => logs.push(l), show() {}, dispose() {} }), onDidChangeWindowState: on('w'), onDidEndTerminalShellExecution: on('t'), onDidStartTerminalShellExecution: on('ts'), showInformationMessage() {} },
   workspace: { getConfiguration: () => ({ get: (k, d) => (k === 'mainBranches' ? ['main', 'master', 'develop'] : d) }), onDidChangeTextDocument: on('edit'), onDidChangeConfiguration: on('c'), createFileSystemWatcher: () => ({ onDidChange() {}, onDidCreate() {}, dispose() {} }) },
   tasks: { onDidEndTaskProcess: on('task'), onDidStartTaskProcess: on('taskS') }, commands: { registerCommand: () => ({ dispose() {} }) },
@@ -42,5 +44,11 @@ const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchF
   sent.length = 0;
   set({ name: 'hotfix/payments-down' }); set({ name: 'main' });
   console.log('hotfix events:', sent.filter((m) => m.type === 'event' && m.name === 'hotfix').map((m) => m.on).join(', '));
+  // a second repo opens mid-session on develop (VS Code noticed it when a file in it was touched): editing your own repo doesn't count as editing on develop
+  set({ name: 'feat/ENG-5-x' }); skew += 10000;
+  sent.length = 0;
+  if (openCb) openCb(other);
+  skew += 10000; type(); type();
+  console.log('second repo on develop, editing yours:', flags() || 'nothing');
   process.exit(0);
 })();

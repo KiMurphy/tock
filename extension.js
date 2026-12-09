@@ -486,7 +486,7 @@ function onEdit(e) {
   }
 
   if (looksTyped(e, now) && agentOn) { agentOn = false; agentBurst = 0; agentUntil = 0; agentFiles.clear(); log("Agent: you're typing again, so that run is over"); sendEvent('agent', { on: false }); }
-  flagBranchIfMain();
+  flagBranchIfMain(doc);
   const uri = doc.uri.toString();
   // Errors already in a file before you touched it don't count: note them the first time you edit it
   if (!baseline.has(uri)) baseline.set(uri, new Set(errorsIn(doc.uri).map(errKey)));
@@ -650,8 +650,17 @@ function checkAgent(now) {
 // Editing on develop/main/master: he chalks the branch up on the board, with an exclamation mark. Only on the
 // first edit there, since checking it out just to pull or branch off is normal. The robot keeps building
 // (plenty of people start on develop and branch later). Leaving for any other branch puts the ticket back up.
-function flagBranchIfMain() {
-  if (!currentBranch || !isMain(currentBranch)) return;
+// The branch of the repository a file is in. A window can hold more than one repo (a nested one, or one VS Code
+// opened because a file in it was touched), and only the file's own repo says what branch that edit is on.
+let gitApi = null;
+function branchOf(uri) {
+  if (!gitApi || !gitApi.getRepository || !uri) return currentBranch;
+  const r = gitApi.getRepository(uri);
+  return r && r.state && r.state.HEAD ? r.state.HEAD.name || null : null;
+}
+function flagBranchIfMain(doc) {
+  const branch = doc ? branchOf(doc.uri) : currentBranch;
+  if (!branch || branch !== currentBranch || !isMain(currentBranch)) return; // not on main, or the edit's in another repo
   const s = getState();
   if (s.flagBranch === currentBranch || s.quietOn === currentBranch) return; // already up, or you're working a ticket there on purpose
   s.flagBranch = currentBranch; setState(s);
@@ -760,7 +769,8 @@ async function initGit() {
   if (!ext) { log('Git: the built-in git extension is not available'); return; }
   const exports = ext.isActive ? ext.exports : await ext.activate();
   const api = exports.getAPI(1);
-  const watch = (repo) => {
+  gitApi = api;
+  const watch = (repo, later) => {
     log(`Git: watching ${repo.rootUri ? repo.rootUri.fsPath : 'a repository'}`);
     try { // git's own files, in case the workspace watcher leaves .git out
       const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(repo.rootUri, '.git/{HEAD,ORIG_HEAD,FETCH_HEAD,index}'));
@@ -777,7 +787,10 @@ async function initGit() {
     // before Tock started (a merge you were in the middle of yesterday, say), so it's the starting point, not news.
     const watchedAt = Date.now();
     let baselined = lastConflicts > 0;
-    if (lastBranch) onBranch(lastBranch);
+    // A repo that opens partway through (VS Code noticed it when a file in it was touched) doesn't take over: you
+    // haven't switched branch. Its own branch switches after that still count.
+    if (lastBranch && !(later && currentBranch)) onBranch(lastBranch);
+    else if (lastBranch) log(`Git: ${repo.rootUri ? repo.rootUri.fsPath : 'another repository'} opened on ${lastBranch}; staying on ${currentBranch}`);
     ctx.subscriptions.push(repo.state.onDidChange(() => {
       const h = repo.state.HEAD;
       if (!h) return;
@@ -822,7 +835,7 @@ async function initGit() {
   };
   log(`Git: ${api.repositories.length} repositor${api.repositories.length === 1 ? 'y' : 'ies'} open`);
   api.repositories.forEach(watch);
-  ctx.subscriptions.push(api.onDidOpenRepository(watch));
+  ctx.subscriptions.push(api.onDidOpenRepository((r) => watch(r, true)));
 }
 
 // ---------- tests ----------
