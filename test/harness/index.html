@@ -235,7 +235,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   $('hotfix').onclick = () => { // like checking out hotfix/HOT-<n>-payments-down: its ticket goes up, and the place catches fire
     hf++; const key = 'HOT-' + (40 + hf); beforeHotfix = beforeHotfix || st.current;
     log('Git: on branch hotfix/' + key + '-payments-down, ticket ' + key + ': this is fine');
-    startTicket(key, 2); onHotfix = true; ev('hotfix', { on: true });
+    onHotfix = true; ev('hotfix', { on: true }); startTicket(key, 2); // the real thing tells the scene about the fire first, then the ticket
   };
   $('nohotfix').onclick = () => { // back to the branch you were on before
     log('Git: off the hotfix branch' + (beforeHotfix ? ', back to ' + beforeHotfix : ''));

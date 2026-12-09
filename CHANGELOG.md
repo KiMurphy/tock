@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.12
+
+- Taking on a hotfix ticket, he says it in one: "HOT-41. This is fine." And no daydreaming before the kettle's had its say.
+
 ## 1.1.11
 
 - If a hotfix branch set the place on fire while he was asleep, he notices once he's up: "This is fine."

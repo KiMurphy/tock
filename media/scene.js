@@ -1296,9 +1296,10 @@
       if (ww > 4 && q < 0.55) R(x0 + 2, y, ww - 4, 1, '#f6d860');
     }
   }
-  function thisIsFine() { hotUnsaid = false; say('bot', 'This is fine.', 30); setTimeout(() => { if (hotfix && !douse) say('kettle', 'It is not fine.', 26); }, 3000); }
+  // he says it, then the kettle answers, and no daydreaming over the top of that
+  function thisIsFine(line) { hotUnsaid = false; nextDaydream = Math.max(nextDaydream, t + 200); say('bot', line || 'This is fine.', 30); setTimeout(() => { if (hotfix && !douse) say('kettle', 'It is not fine.', 26); }, 3000); }
   function drawHotfix() {
-    if (hotUnsaid && hotfix && !douse && awake && !seq && !react) thisIsFine(); // he's up, and the place is on fire
+    if (hotUnsaid && hotfix && !douse && awake && !seq && !react && t - hotAt > 15) thisIsFine(); // he's up, free, and the place is on fire (a beat first, in case the hotfix's ticket is about to go up)
     const trip = kettleTrip();
     if (trip) { // the kettle off to the bin with its water (spout's on its left, so it tips that way)
       x.save(); x.translate(trip.x + 5, trip.y + 4); x.rotate(-trip.tilt * 1.0); x.translate(-5, -4); kettle(0, 0, 'wide'); x.restore();
@@ -2035,7 +2036,7 @@
       if (on && douse) douse = null; // back on a hotfix mid-douse: it's still burning
       if (on) {
         hotfix = true; hotAt = t;
-        if (awake) thisIsFine(); else hotUnsaid = true;
+        hotUnsaid = true; // said in a moment: with its ticket if one's going up, or on its own
       } else if (!douse) {
         if (awake) startDouse(); // put it out
         else { hotfix = false; } // asleep: it just goes out
@@ -2209,7 +2210,10 @@
     seq = null; react = null;
     const steps = [];
     if (boardText) steps.push(...boardSteps(boardText, true, null, !!m.label)); // stay at the board if there's a new one to write
-    if (m.label) steps.push(...boardSteps(m.label, false, () => { say('bot', (isNew ? 'Right. ' : 'Back to ') + chalkText(m.label) + '.', 30); }));
+    if (m.label) steps.push(...boardSteps(m.label, false, () => {
+      if (hotfix && hotUnsaid) { thisIsFine(chalkText(m.label) + '. This is fine.'); return; } // a hotfix ticket: no "Right."
+      say('bot', (isNew ? 'Right. ' : 'Back to ') + chalkText(m.label) + '.', 30);
+    }));
     if (isNew) steps.push({ n: 14, pose: 'bin', end: () => { partCol = pick(PARTC); applyTicket(m); } });
     else steps.push({ n: 2, pose: 'idle', end: () => applyTicket(m) });
     if (steps.length) run(steps); else if (isNew) swapTool();
