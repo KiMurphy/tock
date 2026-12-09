@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6
+
+- A wind-up winds down: from wind-down time his key turns a little slower, and slower again after finishing time. The kettle notices when he starts nodding off, and when he's wound right down.
+
 ## 1.1.5
 
 - Better biceps: arms out straight, then up, and the muscles swell out of his upper arms.

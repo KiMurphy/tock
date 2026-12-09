@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "A wind-up tinkerer who works when you do. He builds a robot for every ticket while you code.",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {

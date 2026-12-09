@@ -797,11 +797,18 @@
     if (keySpin > 0) return windSpeed;
     if (!awake) return 0;
     if (['walk', 'scarry', 'sreach', 'sfire', 'slift', 'spour', 'srummage', 'swrite', 'stoast', 'seat', 'sfork'].includes(pose)) return 0.25;
-    if (pose === 'work') return [0.1, 0.12, 0.25, 0.6][act];
-    if (pose === 'potter') return 0.08;
+    if (pose === 'work') return [0.1, 0.12, 0.25, 0.6][act] * dayWind();
+    if (pose === 'potter') return 0.08 * dayWind();
+    if (pose === 'droop') return 0.015;
     if (pose === 'dance' || pose === 'robodance') return 0.5;
-    if (pose === 'think') return 0.06;
-    return 0.04;
+    if (pose === 'think') return 0.06 * dayWind();
+    return 0.04 * dayWind();
+  }
+  // a wind-up winds down: from wind-down time his key turns a bit slower, and slower again after finishing time
+  function dayWind() {
+    if (agentOn) return 1;
+    const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
+    return mins >= lateAfter ? 0.55 : mins >= coreEnd ? 0.75 : 1;
   }
   function legsFront(walk) {
     const st = t % 8 < 4, ll = walk ? (st ? -2 : 2) : 0;
@@ -2119,7 +2126,7 @@
   }
   // Past finishing time and you've stopped: he starts nodding off, jolting awake, more and more, and if you
   // still don't clock him off he falls asleep where he stands. Typing again brings him round.
-  let nextNod = 0, nods = 0;
+  let nextNod = 0, nods = 0, windingDay = '';
   const DOZE = { start: 6000, asleep: 12000 }; // ten minutes still, then twenty
   function dozing() {
     if (!awake || act !== 0 || seq || react || rival || t % 10) return;
@@ -2129,10 +2136,12 @@
     if (still < DOZE.start || t < nextNod) return;
     if (still >= DOZE.asleep) { // that's him
       say('bot', pickNew(['Night, then.', "I'll just... rest my...", 'Zzz...']), 28);
+      setTimeout(() => { if (!awake) say('kettle', 'Wound right down, that one.', 28); }, 4500);
       run([{ n: 30, pose: 'droop' }, { n: 12, pose: 'droop', end: () => { awake = false; wind = 0; keySpin = 30; windSpeed = -0.12; nods = 0; nextDream = t + Math.floor(rnd(50, 300) / rampMul); post({ type: 'slept' }); } }]);
       return;
     }
     nods++;
+    if (nods === 1 && windingDay !== d.toDateString()) { windingDay = d.toDateString(); setTimeout(() => say('kettle', "He's winding down.", 26), 2600); }
     const long = 20 + Math.min(4, nods) * 10;
     const line = nods < 3 ? pickNew(["I'm awake! I'm awake.", 'Just resting my eyes.', 'Wha-? I\'m up.']) : pickNew(['Can we not just go home?', 'Five more minutes...', "I'm not even here any more."]);
     run([{ n: long, pose: 'droop' }, { n: 8, pose: 'freeze', start: () => say('bot', line, 26) }, { n: 10, pose: 'idle' }]);
@@ -2203,6 +2212,7 @@
     if (mins < 13 * 60) line = pickNew(['Half day, is it?', 'Skiving off?', 'Done already?']);
     else if (mins < coreEnd - 45) line = pickNew(['Oh, done so soon?', "Finishing at this time? You're stealing a living!"]);
     else if (mins >= lateAfter) line = pickNew(['About time.', 'Finally!']);
+    else if (Math.random() < 0.5) line = 'Winding down for the night, eh?';
     if (line) setTimeout(() => say('kettle', line, 32), 2200);
   }
   function marshmallow() {
