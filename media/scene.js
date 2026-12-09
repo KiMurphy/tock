@@ -2823,7 +2823,7 @@
   function spikeDisco(first) {
     return [
       { n: 4, pose: 'idle', start: () => { discoT = 80; } },
-      { n: 50, pose: 'discopoint', each: (k) => { if (k === 14) say('bot', first ? 'Putting the disco into discovery.' : pickNew(['Discovery in progress.', 'Investigating. With style.', 'Researching the groove.'], 'spikeline'), 30); } }, // a beat of the pose and the mirror ball first
+      { n: 50, pose: 'discopoint', each: (k) => { if (k === 14) say('bot', first ? 'Putting the disco into discovery session.' : pickNew(['Discovery in progress.', 'Investigating. With style.', 'Researching the groove.'], 'spikeline'), 30); } }, // a beat of the pose and the mirror ball first
       { n: 6, pose: 'idle', start: () => { if (first || Math.random() < 0.5) setTimeout(() => say('kettle', first ? "It's a spike, not Saturday Night Fever." : pickNew(['Stayin\' alive, are we?', 'Find anything yet?'], 'spikekettle'), 30), 400); } },
     ];
   }

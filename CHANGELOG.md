@@ -2,7 +2,7 @@
 
 ## 1.3.11
 
-- Spike tickets: he puts the disco into discovery. Mirror ball, lights, and a Saturday Night Fever point, up and down. It comes back now and then while he's thinking about it. Any kind of job with spike, discovery, research or investigation in its name counts.
+- Spike tickets: he puts the disco into discovery session. Mirror ball, lights, and a Saturday Night Fever point, up and down. It comes back now and then while he's thinking about it. Any kind of job with spike, discovery, research or investigation in its name counts.
 
 ## 1.3.10
 
