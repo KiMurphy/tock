@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5
+
+- Santa week: the collar comes right up to his head, white cuffs, and asleep his hat's on sideways with his antenna out the end and a white bobble on it.
+
 ## 1.3.4
 
 - Santa week: red trousers and black boots, the suit stays on while he sleeps, the collar sits up at his shoulders, and his thinking cog turns clear above the hat.

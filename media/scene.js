@@ -584,7 +584,7 @@
       for (let k = 0; k < pts.length - 1; k++) {
         const [x1, y1] = pts[k], [x2, y2] = pts[k + 1];
         const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
-        for (let i = 0; i <= n; i++) R(x1 + ((x2 - x1) * i) / n - s / 2, y1 + ((y2 - y1) * i) / n - s / 2, s, s, cc);
+        for (let i = 0; i <= n; i++) R(x1 + ((x2 - x1) * i) / n - s / 2, y1 + ((y2 - y1) * i) / n - s / 2, s, s, pass && limbCol && k === pts.length - 2 && i >= n * 0.7 && i <= n * 0.84 ? TRIM : cc); // (Santa: white cuffs)
       }
     }
     const [hx, hy] = pts[pts.length - 1];
@@ -852,7 +852,7 @@
     R(62, 52, 8, 8, K);
     R(48, 48, 22, 18, K); R(49, 49, 20, 16, BR); R(49, 49, 20, 3, BL); R(52, 63, 12, 2, BD);
     [53, 56, 59, 62].forEach((a) => R(a, 63, 1, 2, K)); R(64, 52, 3, 3, BD);
-    R(42, 55, 6, 2, K); R(39, 54, 4, 4, K); R(40, 55, 2, 2, wakeT > 0 && t % 4 < 2 ? GL : '#4a4a50');
+    R(42, 55, 6, 2, K); if (!santaNow()) { R(39, 54, 4, 4, K); R(40, 55, 2, 2, wakeT > 0 && t % 4 < 2 ? GL : '#4a4a50'); }
     costumeAsleep();
     limb([[74, 50], [70, 58], [66, 64]]);
     x.restore();
@@ -1476,7 +1476,10 @@
   function santaSuit(x0, w, y0, h, open) { // over his body: red, trimmed in white, open down the front if open
     R(x0, y0, w, h, SUIT); R(x0 + 1, y0 + 1, 3, h - 2, SUIT_L);
     R(x0, y0 - 1, w, 2, TRIM); R(x0, y0 + h - 3, w, 3, TRIM); // collar (up at the shoulders) and hem
-    if (open) { const c = x0 + Math.floor(w / 2); R(c - 6, y0, 12, h, BR); R(c - 7, y0, 2, h, TRIM); R(c + 5, y0, 2, h, TRIM); } // open front, so the button shows
+    if (open) {
+      const c = x0 + Math.floor(w / 2); R(c - 6, y0, 12, h, BR); R(c - 7, y0, 2, h, TRIM); R(c + 5, y0, 2, h, TRIM); // open front, so the button shows
+      R(x0 - 1, y0 - 2, w + 2, 3, TRIM); // the collar right up to his head, no gap
+    }
   }
 
   // December lines: he's full of it; the kettle is not
@@ -1488,11 +1491,11 @@
     ["Yule log? I've got plenty of logs.", 'Christmas starts earlier every year.'],
     ['O git tree, O git tree, how lovely are your branches.', 'Who put tinsel in my spout?'],
   ];
-  function costumeAsleep() { // slumped over: the hat's still on
-    const fe = festive(); if (!fe.santa) return;
-    R(48, 46, 22, 2, '#f3ead2');
-    [[0, 18], [1, 14], [2, 10], [3, 7], [4, 4]].forEach(([k, w]) => R(50 + k * 2, 45 - k, w, 1, '#d8432f'));
-    R(60, 39, 3, 3, '#f3ead2');
+  function costumeAsleep() { // slumped over: the hat's on sideways, his antenna out through the end of it
+    if (!festive().santa) return;
+    R(47, 48, 2, 18, TRIM); // the band, down the side of his head
+    [[0, 16], [1, 12], [2, 8], [3, 4]].forEach(([k, h]) => R(46 - k, 57 - h / 2, 1, h, SUIT)); // the hat, pointing the way his antenna does
+    R(41, 55, 2, 2, K); R(38, 54, 4, 4, K); R(39, 55, 2, 2, TRIM); // antenna out the end, with the white bobble
   }
   // the first session of a new year: balloons for the year, a party popper, and the usual
   let newYearAt = -1e9, newYear = '';
