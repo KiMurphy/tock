@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7
+
+- One of his sleep mumbles now fits the evening as well as the morning.
+
 ## 1.1.6
 
 - A wind-up winds down: from wind-down time his key turns a little slower, and slower again after finishing time. The kettle notices when he starts nodding off, and when he's wound right down.

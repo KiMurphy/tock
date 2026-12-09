@@ -1529,7 +1529,7 @@
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
       nextDream = t + gap(1200, 2400); // every 2 to 4 minutes (1 to 2 chatty, 4 to 8 quiet)
-      const line = pickNew(['Zzz... robots building robots... is this RSI?...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring yet...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
+      const line = pickNew(['Zzz... robots building robots... is this RSI?...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
       say('bot', line, 34);
       if (line.includes('kill all') && Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', "He doesn't mean it.", 26); }, 3000);
     }
