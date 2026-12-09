@@ -3038,12 +3038,28 @@
     for (let i = 0; i < rest; i++) R(px + i * 2, sy, 1, 5, '#e8e6dc');
   }
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tally) closeTally(); });
+  // chalk isn't solid: a fixed scatter of its pixels drawn softer, so it reads as chalk but stays legible
+  function chalkTexture() {
+    let img; try { img = x.getImageData(3, 3, 154, 93); } catch (e) { return; }
+    const d = img.data, BG = [0x2f, 0x3a, 0x33];
+    for (let py = 0; py < 93; py++) for (let px = 0; px < 154; px++) {
+      const i = (py * 154 + px) * 4, lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+      if (lum < 120) continue;
+      const h = (((px + 3) * 73856093) ^ ((py + 3) * 19349663)) >>> 0;
+      if (h % 100 < 22) { const k = 0.35 + (h % 7) * 0.03; for (let c = 0; c < 3; c++) d[i + c] = Math.round(d[i + c] * (1 - k) + BG[c] * k); }
+    }
+    x.putImageData(img, 3, 3);
+  }
   function overlays() {
     if (!tally) return;
+    overlaysTally();
+    chalkTexture();
+  }
+  function overlaysTally() {
     const CH = '#e8e6dc', DIM = '#a8b0a8';
     // the board, edge to edge, in its wooden frame, with old chalk smudged across it
     R(0, 0, 160, 100, '#6a4630'); R(3, 3, 154, 94, '#2f3a33'); R(3, 3, 154, 1, '#26302a');
-    [[14, 20, 22], [90, 70, 30], [40, 84, 18], [120, 30, 14]].forEach(([a, b, w]) => { x.globalAlpha = 0.18; R(a, b, w, 2, '#c8ccc4'); x.globalAlpha = 1; });
+    [[122, 60, 20], [6, 92, 22], [138, 92, 14]].forEach(([a, b, w]) => { x.globalAlpha = 0.18; R(a, b, w, 2, '#c8ccc4'); x.globalAlpha = 1; }); // old rubbed-out chalk, kept clear of the writing
     R(3, 96, 154, 1, '#7a5236');
     // a chalk cross in the top corner, to put it away (clicking anywhere does too)
     for (let i = 0; i < 7; i++) { R(145 + i, 7 + i, 1, 1, CH); R(151 - i, 7 + i, 1, 1, CH); if (i % 3 === 0) { R(146 + i, 7 + i, 1, 1, DIM); R(150 - i, 8 + i, 1, 1, DIM); } }
