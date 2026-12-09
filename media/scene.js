@@ -3017,7 +3017,7 @@
   // a sign-off. Celebrating, not measuring: no targets, no yesterday, nothing to beat. Click anywhere to put it away.
   let tally = null; // { counts, at, signoff } while it's up
   const TALLY_ROWS = [['shipped', 'ROBOTS SHIPPED'], ['commits', 'COMMITS'], ['pushes', 'PUSHES'], ['testsPassed', 'TEST RUNS PASSED'], ['buildsPassed', 'BUILDS PASSED'], ['fixed', 'THINGS FIXED'], ['teas', 'CUPS OF TEA']];
-  const SIGNOFFS = ['SO MUCH VALUE ADDED', 'KPIS THE HOUSE DOWN BOOTS', 'SYNERGY: ACHIEVED', 'SHAREHOLDERS DELIGHTED', 'THOUGHT LEADERSHIP: LED', 'MOVED THE NEEDLE. BOTH WAYS.', 'CIRCLED BACK. TOUCHED BASE.'];
+  const SIGNOFFS = ['SO MUCH VALUE ADDED', 'KPIS THE HOUSE DOWN BOOTS', 'SYNERGY: ACHIEVED', 'SHAREHOLDERS DELIGHTED', 'THOUGHT LEADERSHIP: IDEATED AND ACTIONED.', 'MOVED THE NEEDLE. BOTH WAYS.', 'CIRCLED BACK. TOUCHED BASE.'];
   const overBoard = (cx, cy) => cx >= BOARD.x - 1 && cx <= BOARD.x + BOARD.w + 1 && cy >= BOARD.y - 1 && cy <= BOARD.y + BOARD.h + 2;
   function openTally() { tally = { counts: null, at: t, signoff: null }; post({ type: 'tallyAsk' }); [bb, kb, mb, rb].forEach((el) => { el.style.visibility = 'hidden'; }); }
   function closeTally() {
@@ -3057,9 +3057,8 @@
   }
   function overlaysTally() {
     const CH = '#e8e6dc', DIM = '#a8b0a8';
-    // the board, edge to edge, in its wooden frame, with old chalk smudged across it
+    // the board, edge to edge, in its wooden frame
     R(0, 0, 160, 100, '#6a4630'); R(3, 3, 154, 94, '#2f3a33'); R(3, 3, 154, 1, '#26302a');
-    [[122, 60, 20], [6, 92, 22], [138, 92, 14]].forEach(([a, b, w]) => { x.globalAlpha = 0.18; R(a, b, w, 2, '#c8ccc4'); x.globalAlpha = 1; }); // old rubbed-out chalk, kept clear of the writing
     R(3, 96, 154, 1, '#7a5236');
     // a chalk cross in the top corner, to put it away (clicking anywhere does too)
     for (let i = 0; i < 7; i++) { R(145 + i, 7 + i, 1, 1, CH); R(151 - i, 7 + i, 1, 1, CH); if (i % 3 === 0) { R(146 + i, 7 + i, 1, 1, DIM); R(150 - i, 8 + i, 1, 1, DIM); } }
@@ -3085,9 +3084,17 @@
       L2(6, 0, 1, 4); L2(5, -1, 3, 1); L2(0, 4, 13, 1); L2(0, 4, 1, 10); L2(12, 4, 1, 10); L2(0, 13, 13, 1); // antenna, head
       L2(3, 7, 2, 2); L2(8, 7, 2, 2); L2(3, 10, 1, 1); L2(4, 11, 5, 1); L2(9, 10, 1, 1); // eyes, grin
       L2(-2, 15, 17, 1); L2(-2, 15, 1, 12); L2(14, 15, 1, 12); L2(4, 19, 5, 1); L2(4, 19, 1, 4); L2(8, 19, 1, 4); L2(4, 22, 5, 1); } // body, chest hatch
-    const so = tally.signoff, w = textW(so.length), sx = 80 - Math.floor(w / 2), sy = Math.max(y + 4, 82);
-    if (!write(so, sx, sy, '#f6d36b')) return;
-    R(sx, sy + 6, w, 1, '#f6d36b'); R(sx + 2, sy + 8, w - 4, 1, '#c8a84a'); // underlined twice. He means it.
+    // the sign-off, in gold; a long one goes over two lines (at its colon, or the middle space)
+    const so = tally.signoff;
+    let lines = [so];
+    if (textW(so.length) > 140) { const at = so.indexOf(': ') > 0 ? so.indexOf(': ') + 1 : so.lastIndexOf(' ', Math.floor(so.length / 2)); lines = [so.slice(0, at).trim(), so.slice(at).trim()]; }
+    let sy = lines.length > 1 ? Math.min(Math.max(y + 2, 78), 82) : Math.max(y + 4, 82);
+    for (const ln of lines) {
+      const w = textW(ln.length), sx = 80 - Math.floor(w / 2);
+      if (!write(ln, sx, sy, '#f6d36b')) return;
+      if (ln === lines[lines.length - 1]) { R(sx, sy + 6, w, 1, '#f6d36b'); R(sx + 2, sy + 8, w - 4, 1, '#c8a84a'); } // underlined twice. He means it.
+      sy += 7;
+    }
   }
 
   // speech text: grows with the panel, within limits; the textSize setting picks the band
