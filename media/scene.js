@@ -730,6 +730,7 @@
     if (kind === 'fog') { x.globalAlpha = 0.5; R(WX, WY + 14, WW, 20, mix('#d0d4d8', '#3a4050', dk)); x.globalAlpha = 0.3; R(WX, WY, WW, 14, mix('#d0d4d8', '#3a4050', dk)); x.globalAlpha = 1; }
     x.restore();
     fireworksBehind(); // out in the sky, so behind the frame and the glazing bars
+    sleighPast();
     R(WX - 2, WY - 2, WW + 4, 2, K); R(WX - 2, WY + WH, WW + 4, 2, K); R(WX - 2, WY - 2, 2, WH + 4, K); R(WX + WW, WY - 2, 2, WH + 4, K);
     R(WX + 19, WY, 2, WH, '#7a5236'); R(WX, WY + 16, WW, 2, '#7a5236'); R(WX - 4, WY + WH + 2, WW + 8, 3, '#7a5236'); R(WX - 4, WY + WH + 5, WW + 8, 1, K);
   }
@@ -784,7 +785,15 @@
     for (let j = 76; j < 100; j += 6) R(0, j, 160, 1, '#33241b');
     R(0, 72, 160, 1, '#2a1d15');
     // lamp
-    R(98, 0, 1, 8, K); R(94, 8, 9, 3, K); R(97, 11, 3, 1, lamp ? '#fff4c0' : '#6a6050'); R(100, 11, 1, 6, '#8a8a90'); R(99, 17, 3, 2, BD);
+    // a vintage industrial pendant: forest-green enamel dome, brass fitting, bulb peeping out, a pull cord
+    { const c = 96;
+      R(c, 0, 1, 4, K);
+      R(c - 2, 3, 5, 4, K); R(c - 1, 4, 3, 1, '#c8a24a'); R(c - 1, 5, 3, 1, '#8a6a2a'); // the brass fitting
+      [[6, 5], [7, 7], [8, 9], [9, 11]].forEach(([yy, w]) => { R(c - Math.floor(w / 2) - 1, yy, w + 2, 1, K); R(c - Math.floor(w / 2), yy, w, 1, '#2f5a3a'); });
+      R(c - 2, 6, 1, 1, '#5a8a62'); R(c - 3, 7, 1, 1, '#5a8a62'); R(c - 4, 8, 2, 1, '#4a7a52'); R(c - 5, 9, 2, 1, '#4a7a52'); // the shine on the enamel
+      R(c - 7, 10, 15, 2, K); R(c - 6, 10, 13, 1, '#1f4028'); // the rolled rim
+      R(c - 2, 11, 5, 2, K); R(c - 1, 11, 3, 2, lamp ? '#fff4c0' : '#6a6050'); // the bulb, just showing
+      R(c + 4, 12, 1, 6, '#8a8a90'); R(c + 3, 18, 3, 2, BD); } // the pull cord
     wallClock();
   }
   // The clock on the wall, by the door: the real time. Click it to clock off. From wind-down time it glows,
@@ -986,7 +995,7 @@
     if (pose === 'putback') { const k = seq ? seq.f : 0; L = [[64, 44], [54, 52], k < 5 ? [60, 54] : [48, 60]]; Rr = [[96, 44], [102, 54], [100, 60]]; }
     if (pose === 'bin') L = [[64, 44], [54, 52], [48, 60]];
     if (pose === 'think') { L = [[64, 44], [66, 54], [82, 56]]; Rr = [[96, 44], [100, 46], [88, 40]]; }
-    if (pose === 'reachUp') Rr = [[96, 44], [103, 32], [100, 18]];
+    if (pose === 'reachUp') Rr = [[96, 44], [104, 32], [101, 20]]; // up to the lamp's pull cord
     if (pose === 'wave') Rr = [[96, 44], [106, 34], [f % 6 < 3 ? 102 : 108, 22]];
     if (pose === 'dance') { const a = f % 8 < 4; L = [[64, 44], [56, 34], [a ? 54 : 60, 22]]; Rr = [[96, 44], [104, 34], [a ? 100 : 106, 22]]; }
     if (pose === 'alarm') { L = [[64, 44], [54, 34], [56, 22]]; Rr = [[96, 44], [106, 34], [104, 22]]; }
@@ -1463,6 +1472,33 @@
       [[-2, -5], [2, -7], [-1, -9], [1, -11], [-3, -6]].forEach(([lx, ly], i) => R(tx + lx, ty + ly, 1, 1, calm() ? FEST_COLS[i % 4] : FEST_COLS[(i + Math.floor(t / 6)) % 4]));
     }
   }
+  // Santa weeks: now and then, Santa's sleigh across the sky. Nobody mentions it.
+  let sleigh = null, nextSleigh = 1500 + Math.floor(Math.random() * 3000);
+  function sleighPast(force) {
+    if (force) { sleigh = { at: t, y: WY + 5 + Math.floor(Math.random() * 6) }; return; }
+    if (!sleigh && santaNow() && !calm() && t > nextSleigh) { nextSleigh = t + 4000 + Math.floor(Math.random() * 6000); sleigh = { at: t, y: WY + 5 + Math.floor(Math.random() * 6) }; }
+    if (!sleigh) return;
+    const f = t - sleigh.at, sx = WX - 34 + f * 0.45, sy = sleigh.y + Math.round(Math.sin(f * 0.06) * 2 - f * 0.03);
+    if (sx > WX + WW + 4) { sleigh = null; return; }
+    x.save(); x.beginPath(); x.rect(WX, WY, WW, WH); x.clip();
+    const night = dk > 0.5, D = night ? '#1a1420' : '#3a2a26';
+    const sx0 = Math.round(sx);
+    // the sleigh, with Santa and his sack
+    R(sx0, sy + 3, 8, 3, '#c8342a'); R(sx0 + 1, sy + 3, 1, 1, '#e05a48'); R(sx0 - 1, sy + 6, 10, 1, '#f6c84c'); R(sx0 + 8, sy + 5, 1, 1, '#f6c84c');
+    R(sx0 + 4, sy, 3, 3, '#c8342a'); R(sx0 + 5, sy - 1, 2, 1, '#c8342a'); R(sx0 + 6, sy + 1, 1, 1, '#f3ead2'); R(sx0 + 4, sy - 1, 1, 1, '#f3ead2');
+    R(sx0 + 1, sy + 1, 3, 2, '#7a5236');
+    // the reins out to three reindeer, the front one with the red nose
+    R(sx0 + 9, sy + 2, 3, 1, '#f6c84c');
+    for (let i = 0; i < 3; i++) {
+      const rx = sx0 + 12 + i * 6, ry = sy + 1 + (i % 2), leg = (f + i * 3) % 8 < 4;
+      R(rx, ry + 1, 4, 2, '#8a5a3a'); R(rx + 4, ry, 1, 2, '#8a5a3a'); R(rx + 5, ry, 1, 1, '#8a5a3a');
+      R(rx + 4, ry - 1, 1, 1, D); R(rx + 3, ry - 2, 1, 1, D); R(rx + 5, ry - 2, 1, 1, D); // antlers
+      R(rx + (leg ? 0 : 1), ry + 3, 1, 1, D); R(rx + (leg ? 3 : 2), ry + 3, 1, 1, D);
+      if (i === 2) R(rx + 6, ry, 1, 1, '#ff3a2a'); // Rudolph
+    }
+    if (night && f % 6 < 3) R(sx0 - 3 - (f % 4), sy + 4, 1, 1, '#fff4c0'); // a wee sparkle trailing behind
+    x.restore();
+  }
   function fireworksBehind() {
     if (festive().hogmanay) fireworksOut(1);
     else if (newYear && t - nyStart < 240) fireworksOut(2, true); // the New Year moment: fireworks, day or night
@@ -1851,7 +1887,7 @@
     if (phase.dawn > 0) { x.globalAlpha = 0.08 * phase.dawn; R(0, 0, 160, 100, '#f0a090'); x.globalAlpha = 1; }
     if (phase.gold > 0) { x.globalAlpha = 0.11 * phase.gold; R(0, 0, 160, 100, '#f2b050'); x.globalAlpha = 1; }
     if (dk > 0) { x.globalAlpha = Math.min(0.55, dk * 0.55) * (lamp ? 0.45 : 1); R(0, 0, 160, 100, '#141428'); x.globalAlpha = 1; }
-    if (lamp) { x.globalAlpha = 0.16; for (let y = 12; y < 100; y++) { const w = 6 + (y - 12) * 1.3; R(98 - w / 2, y, w, 1, '#f6d36b'); } x.globalAlpha = 1; R(96, 11, 5, 1, '#fff4c0'); }
+    if (lamp) { x.globalAlpha = 0.16; for (let y = 12; y < 100; y++) { const w = 11 + (y - 12) * 1.2; R(96 - w / 2, y, w, 1, '#f6d36b'); } x.globalAlpha = 1; R(95, 12, 3, 1, '#ffffff'); }
   }
 
   // ---------- behaviour ----------
@@ -2899,6 +2935,7 @@
       case 'clock': clockOffset = m.offset || 0; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'hours': if (m.coreEnd >= 0) coreEnd = m.coreEnd; if (m.lateAfter >= 0) lateAfter = m.lateAfter; break;
       case 'visible': visible = !!m.on; break;
+      case 'sleigh': sleighPast(true); break;
       case 'day': dayOverride = m.what || null; if (m.what) try { const sv = (vscode.getState && vscode.getState()) || {}; delete sv.dayHello; vscode.setState && vscode.setState(sv); } catch (e) { /* fine */ } break;
       case 'festive': festiveOverride = m.what || null; if (m.what === 'newyear' && awake) maybeNewYear(); if (m.what === 'santa') festiveChecked = false; break;
       case 'motion': motion = m.mode || 'auto'; c.style.visibility = ''; break;

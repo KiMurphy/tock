@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.10
+
+- The ceiling light is a vintage industrial pendant now: forest-green enamel, brass fitting, a pull cord.
+- Santa weeks: now and then, Santa and his reindeer fly past the window. Nobody mentions it.
+
 ## 1.3.9
 
 - Builds: hard hat, hi-vis and a clipboard while the robot goes through its inspection. A failed build turns his antenna into a flashing amber beacon and puts traffic cones round the robot (and one on its head) until a build passes.
