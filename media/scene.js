@@ -3038,22 +3038,9 @@
     for (let i = 0; i < rest; i++) R(px + i * 2, sy, 1, 5, '#e8e6dc');
   }
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tally) closeTally(); });
-  // chalk isn't solid: a fixed scatter of its pixels drawn softer, so it reads as chalk but stays legible
-  function chalkTexture() {
-    let img; try { img = x.getImageData(3, 3, 154, 93); } catch (e) { return; }
-    const d = img.data, BG = [0x2f, 0x3a, 0x33];
-    for (let py = 0; py < 93; py++) for (let px = 0; px < 154; px++) {
-      const i = (py * 154 + px) * 4, lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
-      if (lum < 120) continue;
-      const h = (((px + 3) * 73856093) ^ ((py + 3) * 19349663)) >>> 0;
-      if (h % 100 < 22) { const k = 0.35 + (h % 7) * 0.03; for (let c = 0; c < 3; c++) d[i + c] = Math.round(d[i + c] * (1 - k) + BG[c] * k); }
-    }
-    x.putImageData(img, 3, 3);
-  }
   function overlays() {
     if (!tally) return;
     overlaysTally();
-    chalkTexture();
   }
   function overlaysTally() {
     const CH = '#e8e6dc', DIM = '#a8b0a8';
@@ -3084,15 +3071,15 @@
       L2(6, 0, 1, 4); L2(5, -1, 3, 1); L2(0, 4, 13, 1); L2(0, 4, 1, 10); L2(12, 4, 1, 10); L2(0, 13, 13, 1); // antenna, head
       L2(3, 7, 2, 2); L2(8, 7, 2, 2); L2(3, 10, 1, 1); L2(4, 11, 5, 1); L2(9, 10, 1, 1); // eyes, grin
       L2(-2, 15, 17, 1); L2(-2, 15, 1, 12); L2(14, 15, 1, 12); L2(4, 19, 5, 1); L2(4, 19, 1, 4); L2(8, 19, 1, 4); L2(4, 22, 5, 1); } // body, chest hatch
-    // the sign-off, in gold; a long one goes over two lines (at its colon, or the middle space)
+    // the sign-off, in the same white chalk; a long one goes over two lines (at its colon, or the middle space)
     const so = tally.signoff;
     let lines = [so];
     if (textW(so.length) > 140) { const at = so.indexOf(': ') > 0 ? so.indexOf(': ') + 1 : so.lastIndexOf(' ', Math.floor(so.length / 2)); lines = [so.slice(0, at).trim(), so.slice(at).trim()]; }
     let sy = lines.length > 1 ? Math.min(Math.max(y + 2, 78), 82) : Math.max(y + 4, 82);
     for (const ln of lines) {
       const w = textW(ln.length), sx = 80 - Math.floor(w / 2);
-      if (!write(ln, sx, sy, '#f6d36b')) return;
-      if (ln === lines[lines.length - 1]) { R(sx, sy + 6, w, 1, '#f6d36b'); R(sx + 2, sy + 8, w - 4, 1, '#c8a84a'); } // underlined twice. He means it.
+      if (!write(ln, sx, sy, CH)) return;
+      if (ln === lines[lines.length - 1]) { R(sx, sy + 6, w, 1, CH); R(sx + 2, sy + 8, w - 4, 1, DIM); } // underlined twice. He means it.
       sy += 7;
     }
   }
