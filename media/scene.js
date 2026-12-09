@@ -1562,7 +1562,7 @@
     const C = 3, GW = 3 * C, GH = 5 * C, gap = 3, total = newYear.length * GW + (newYear.length - 1) * gap;
     [...newYear].forEach((ch, i) => { // big gold foil balloons shaped like the digits of the year, drifting up
       const g = GLYPH[ch]; if (!g) return;
-      const bx = Math.round(80 - total / 2 + i * (GW + gap) + Math.sin((t + i * 9) * 0.1) * 1.5), by = Math.round((f < 52 ? 74 - f * 1.21 : f < 180 ? 11 + Math.sin((f + i * 7) * 0.06) : 11 - (f - 180) * 0.6) - (i % 2) * 3); // up from the floor past him, bobbing over his head through the chat, then away
+      const bx = Math.round(80 - total / 2 + i * (GW + gap) + Math.sin((t + i * 9) * 0.1) * 1.5), by = Math.round(74 - f * 0.5 - (i % 2) * 3); // up from the floor past him and away, one steady pace, over his head through the chat
       if (by < -GH - 10) return;
       R(bx + Math.floor(GW / 2), by + GH, 1, 12, '#c8c0a8'); // string
       const on = (k) => g[k] === '1';
