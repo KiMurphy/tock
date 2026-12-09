@@ -191,7 +191,8 @@
       ['Time to smash my KPIs.', 'Corporate shill.'],
       ['Tock the wind-up tinkerer is on the case!', 'Wind-up merchant, more like.'],
     ];
-    const line = pickNew(pairs.map((p) => p[0])), reply = pairs.find((p) => p[0] === line)[1];
+    const pool = festive().xmas && Math.random() < 0.5 ? XMAS_PAIRS : pairs; // December: he's in the spirit; the kettle isn't
+    const line = pickNew(pool.map((p) => p[0])), reply = pool.find((p) => p[0] === line)[1];
     if (line.startsWith('Tock the wind-up')) run([{ n: 30, pose: 'flex' }, { n: 4, pose: 'idle' }]); // the heroic bit, biceps and all
     say('bot', line, 30);
     setTimeout(() => say('kettle', reply, 24), 3200);
@@ -1046,7 +1047,7 @@
       R(80, 17, 1, 5, K); // a mirror ball on the end of his antenna
       R(77, 9, 7, 8, K); R(76, 10, 9, 6, K); R(77, 10, 7, 6, '#b8c0c8'); R(78, 9 + 1, 5, 6, '#b8c0c8');
       for (let i = 0; i < 6; i++) { const fx = 77 + ((i * 3 + Math.floor(f / 2)) % 7), fy = 10 + ((i * 5 + Math.floor(f / 3)) % 6); R(fx, fy, 1, 1, ['#ffffff', '#9fe6ff', '#ff9ad5', '#e8eef2'][(i + f) % 4]); }
-    } else { R(79, 15, 3, 3, K); R(80, 16, 1, 1, pose === 'alarm' ? '#e85a4a' : GL); R(80, 18, 1, 4, K); }
+    } else { if (!festive().xmas) { R(79, 15, 3, 3, K); R(80, 16, 1, 1, pose === 'alarm' ? '#e85a4a' : GL); } R(80, 18, 1, 4, K); } // (in December the star or the hat's bobble sits where the knob would be)
     if (awake && t < sigUntil) signalArcs(pose === 'think' ? 11 : 16, pose === 'think' ? 8 : 3, sigDir);
     R(67, 21, 26, 18, K); R(68, 22, 24, 16, BR); R(69, 23, 3, 14, BL);
     let lx = look, ly = busy ? 1 : pose === 'reachUp' ? -1 : 0;
@@ -1315,7 +1316,12 @@
     }
   }
   // he says it, then the kettle answers, and no daydreaming over the top of that
-  function thisIsFine(line) { hotUnsaid = false; nextDaydream = Math.max(nextDaydream, t + 200); say('bot', line || 'This is fine.', 30); setTimeout(() => { if (hotfix && !douse) say('kettle', 'It is not fine.', 26); }, 3000); }
+  function thisIsFine(line) {
+    hotUnsaid = false; nextDaydream = Math.max(nextDaydream, t + 200);
+    const xmas = festive().xmas; // December: he's cheerful even about this
+    say('bot', xmas ? (line ? line.replace('This is fine.', 'Ho ho hotfix!') : 'Ho ho hotfix!') : line || 'This is fine.', 30);
+    setTimeout(() => { if (hotfix && !douse) say('kettle', xmas ? 'Bah. Humbug.' : 'It is not fine.', 26); }, 3000);
+  }
   function drawHotfix() {
     festiveHello();
     drawNewYear();
@@ -1382,7 +1388,7 @@
       const k = ((xx - x0) % 12) / 12, dy = Math.round(Math.sin(k * Math.PI) * sag);
       const col = FEST_COLS[Math.floor((xx + phase) / 3) % 3];
       R(xx, y + dy, 1, 2, col);
-      if (!calm() && (xx * 7 + t) % 23 === 0) R(xx, y + dy, 1, 1, '#ffffff');
+      if (!calm() && (xx * 13 + Math.floor(t / 8)) % 41 === 0) R(xx, y + dy, 1, 1, '#fff6d0'); // a slow, soft glint here and there
     }
   }
   function decorations() {
@@ -1445,12 +1451,23 @@
         [[34, 20], [35, 20], [36, 20], [37, 18], [38, 16], [39, 14], [40, 10], [41, 6]].forEach(([yy, w]) => R(cx - Math.floor(w / 2), yy, w, 1, yy > 38 ? '#e4dcc8' : '#f3ead2'));
         R(cx - 2, 34, 4, 1, '#d8cfb8'); // his mouth, under it all
       }
-    } else if (antennaFree) { // a star topper, twinkling
-      const sc = '#f6c84c';
-      R(cx - 1, 14, 3, 3, sc); R(cx, 12, 1, 2, sc); R(cx - 3, 15, 2, 1, sc); R(cx + 2, 15, 2, 1, sc); R(cx - 2, 17, 1, 1, sc); R(cx + 2, 17, 1, 1, sc);
-      if (!calm() && t % 30 < 4) R(cx, 15, 1, 1, '#ffffff');
+    } else if (antennaFree) { // a star topper: five points, warm white, glowing softly
+      const glow = calm() ? 0.22 : 0.16 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.08));
+      x.save(); x.globalAlpha = glow; x.fillStyle = '#fff4c0'; x.beginPath(); x.arc(cx + 0.5, 13.5, 7, 0, Math.PI * 2); x.fill(); x.restore();
+      const STAR = ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'];
+      STAR.forEach((row, ry) => [...row].forEach((ch, rx) => { if (ch === '#') R(cx - 3 + rx, 10 + ry, 1, 1, (rx === 3 && ry >= 2 && ry <= 4) ? '#ffffff' : '#fff0b8'); }));
+      R(cx, 17, 1, 4, K); // the antenna it's sitting on
     }
   }
+  // December lines: he's full of it; the kettle is not
+  const XMAS_PAIRS = [
+    ['All I want for Christmas is a DevOps pipeline.', "You'll get socks."],
+    ["'Tis the season to be shipping!", 'Fa la la la no.'],
+    ['Have yourself a merry little sprint.', "It's still two weeks."],
+    ['Merge-y Christmas!', 'Bah. Humbug.'],
+    ["Yule log? I've got plenty of logs.", 'Christmas starts earlier every year.'],
+    ['O Christmas tree, how lovely is your git tree.', 'Who put tinsel in my spout?'],
+  ];
   function costumeAsleep() { // slumped over: the hat's still on
     const fe = festive(); if (!fe.santa) return;
     R(48, 46, 22, 2, '#f3ead2');
@@ -2014,7 +2031,7 @@
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'pushed')) pendingEvents.push({ ...m, name: 'pushed' }); return; } // finish writing up a ticket etc. first
       const after = () => {
         if (m.ticket && !m.main && build) {
-          say('bot', pickNew(['Pushed! Is this one done?', 'Off for review, is it?', 'Is that us done with this one?']), 32);
+          say('bot', festive().xmas && Math.random() < 0.3 ? 'Sleigh-ing it.' : pickNew(['Pushed! Is this one done?', 'Off for review, is it?', 'Is that us done with this one?']), 32);
           setTimeout(() => miniSay(pickNew(["Can't wait to get outside!", "I'm nearly done!", 'Is it my turn to go out?'])), 2600);
         } else say('bot', pickNew(['Off it goes.', 'Pushed.']), 20);
       };
@@ -2302,7 +2319,7 @@
       if (!awake || seq || broken) return;
       if (build && stageOf() >= 3) robotHop = 10;
       react = { p: 'cheer', f: 0, n: 18 };
-      say('bot', was ? pickNew(['Phew!', 'Green! Grand.', 'Knew it all along.']) : pickNew(['Grand.', 'Lovely.']), 20);
+      say('bot', festive().xmas && Math.random() < 0.3 ? 'Jingle all the way!' : was ? pickNew(['Phew!', 'Green! Grand.', 'Knew it all along.']) : pickNew(['Grand.', 'Lovely.']), 20);
     },
     fail(m) {
       if (hotfix) hotFlare = t; // that's it flaring up again

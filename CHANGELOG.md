@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- The star on his antenna is a proper five-pointed star now, warm white with a soft glow. The tinsel glints slowly instead of flickering.
+- December lines: he's full of the season ("Merge-y Christmas!", "All I want for Christmas is a DevOps pipeline", "Sleigh-ing it", "Jingle all the way!", and for a hotfix, "Ho ho hotfix!"). The kettle is not ("Bah. Humbug.").
+
 ## 1.3.0
 
 - Christmas: from 1 December, tinsel on the window and bench, a wee tree on the sill with twinkling lights, a star on his antenna, and a Santa hat on the kettle. From the Monday of the week before Christmas week (before most people break up) he's Santa, beard and all, and the kettle's his elf.
