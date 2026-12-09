@@ -3045,6 +3045,8 @@
     R(0, 0, 160, 100, '#6a4630'); R(3, 3, 154, 94, '#2f3a33'); R(3, 3, 154, 1, '#26302a');
     [[14, 20, 22], [90, 70, 30], [40, 84, 18], [120, 30, 14]].forEach(([a, b, w]) => { x.globalAlpha = 0.18; R(a, b, w, 2, '#c8ccc4'); x.globalAlpha = 1; });
     R(3, 96, 154, 1, '#7a5236');
+    // a chalk cross in the top corner, to put it away (clicking anywhere does too)
+    for (let i = 0; i < 7; i++) { R(145 + i, 7 + i, 1, 1, CH); R(151 - i, 7 + i, 1, 1, CH); if (i % 3 === 0) { R(146 + i, 7 + i, 1, 1, DIM); R(150 - i, 8 + i, 1, 1, DIM); } }
     if (!tally.counts) { chalk('...', 74, 46, DIM); return; }
     // chalked up a few letters a tick, top to bottom, as if he's writing it now
     let budget = calm() ? 9999 : (t - tally.at) * 3;
