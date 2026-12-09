@@ -251,7 +251,13 @@
     else kb.style.top = Math.min(wrap.clientHeight - kb.offsetHeight - 2, bb.offsetTop + bb.offsetHeight + 3) + 'px';
     return false;
   }
+  // Ambient chatter (mutters, daydreams, idle bits, the kettle's time-of-day remarks) only when it's quiet:
+  // nobody mid-line, nothing waiting its turn, a few seconds since the last line, and a while since anything
+  // happened, so a scripted moment with gaps in it (a push, a merge) never gets a daydream dropped into it.
+  let lastSaidAt = -1e9, ambientQuietUntil = 0;
+  const ambientOk = () => t >= ambientQuietUntil && t - lastSaidAt > 35 && !heldLine.bot && !heldLine.kettle;
   function bubbles() {
+    if ([bb, kb, rb, mb].some((el) => el.style.opacity === '1' && el.textContent)) lastSaidAt = t;
     placeBubbles();
     if (bT > 0 && --bT === 0) bb.style.opacity = 0;
     if (mT > 0) {
@@ -1602,7 +1608,7 @@
       else morningKettle();
     }
     if (benchHeat > 0) benchHeat = Math.max(0, benchHeat - 0.012);
-    if (awake && !seq && !react && !wakeT && pendingEvents.length) { const m = pendingEvents.shift(); if (events[m.name]) events[m.name](m); }
+    if (awake && !seq && !react && !wakeT && pendingEvents.length) { const m = pendingEvents.shift(); if (events[m.name]) { ambientQuietUntil = Math.max(ambientQuietUntil, t + 150); events[m.name](m); } }
     if (react) { react.f++; if (react.f >= react.n) react = null; }
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
@@ -1618,7 +1624,7 @@
     kettleFuss();
     dozing();
     // the end of core hours, and anyone still here after hours
-    if (t % 30 === 0 && awake && !seq && !react) {
+    if (t % 30 === 0 && awake && !seq && !react && ambientOk()) {
       const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes(), day = d.toDateString();
       if (mins >= coreEnd && mins < lateAfter && nearlyDay !== day) {
         nearlyDay = day;
@@ -1698,13 +1704,13 @@
     }
 
     // a merge conflict sitting there: the two robots go at it again now and then, or he gets confused
-    if (rival && act === 0 && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker) { // only while you're not typing: typing, he just works
+    if (rival && act === 0 && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker && ambientOk()) { // only while you're not typing: typing, he just works
       nextBicker = t + gap(700, 1200);
       if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
       else bicker(true);
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
-    if (awake && !seq && !react && !away && ox === 0 && !mini) {
+    if (awake && !seq && !react && !away && ox === 0 && !mini && ambientOk()) {
       if (rival || (angel && !angelResting())) { /* a conflict on the bench, or main arriving: no daydreams, he's busy */ }
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
@@ -2223,7 +2229,7 @@
   let nextNod = 0, nods = 0, windingDay = '';
   const DOZE = { start: 6000, asleep: 12000 }; // ten minutes still, then twenty
   function dozing() {
-    if (!awake || act !== 0 || seq || react || rival || t % 10) return;
+    if (!awake || act !== 0 || seq || react || rival || t % 10 || !ambientOk()) return;
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     if (mins < lateAfter) { nods = 0; return; }
     const still = (t - thinkSince) * rampMul;
@@ -2417,7 +2423,7 @@
       case 'sun': sun = m.sun; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'event':
         if (!awake && m.wake && events[m.name]) { pendingEvents.push(m); quickWake(); break; }
-        if (events[m.name]) events[m.name](m);
+        if (events[m.name]) { ambientQuietUntil = Math.max(ambientQuietUntil, t + 150); events[m.name](m); }
         break;
     }
   });

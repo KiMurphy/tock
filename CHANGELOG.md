@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.14
+
+- His idle chatter (mutters, daydreams, the kettle's time-of-day remarks, nodding off) waits for a quiet moment: nobody mid-line, and a little while after anything happens, so it no longer lands in the middle of a push, a merge or the like.
+
 ## 1.1.13
 
 - Fixed: with more than one git repository in the window, he could chalk up "DEVELOP!" while you were on your own branch (for instance when VS Code opened a second repo partway through, as an AI agent touched a file in it). The branch now comes from the repo the edited file is in, and a repo that opens later doesn't take over.
