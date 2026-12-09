@@ -191,7 +191,7 @@
       ['Time to smash my KPIs.', 'Corporate shill.'],
       ['Tock the wind-up tinkerer is on the case!', 'Wind-up merchant, more like.'],
     ];
-    const pool = festive().xmas && Math.random() < 0.5 ? XMAS_PAIRS : pairs; // December: he's in the spirit; the kettle isn't
+    const pool = festive().xmas && Math.random() < 0.5 ? (santaNow() ? XMAS_PAIRS.concat(SANTA_PAIRS) : XMAS_PAIRS) : pairs; // December: he's in the spirit; the kettle isn't
     const line = pickNew(pool.map((p) => p[0])), reply = pool.find((p) => p[0] === line)[1];
     if (line.startsWith('Tock the wind-up')) run([{ n: 30, pose: 'flex' }, { n: 4, pose: 'idle' }]); // the heroic bit, biceps and all
     say('bot', line, 30);
@@ -1502,6 +1502,9 @@
     ["Yule log? I've got plenty of logs.", 'Christmas starts earlier every year.'],
     ['O git tree, O git tree, how lovely are your branches.', 'Who put tinsel in my spout?'],
   ];
+  const SANTA_PAIRS = [ // Santa week only, with the kettle in its elf hat
+    ["You've heard of Elf on the Shelf. Now get ready for... Teapot and a Robot!", "I'm a kettle."],
+  ];
   function costumeAsleep() { // slumped over: the hat's on sideways, his antenna out through the end of it
     if (!festive().santa) return;
     R(47, 48, 2, 18, TRIM); // the band, down the side of his head
@@ -1545,7 +1548,7 @@
     if (fe.santa && saved.santaHello !== today && t - nyStart > 200) {
       if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
       say('bot', 'Ho ho ho!', 26);
-      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.', "An elf? Next you'll have me on a shelf."]), 26), 2600);
+      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26), 2600);
     }
   }
   let popped = -1e9;
