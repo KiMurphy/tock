@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6
+
+- A bigger New Year: he pops a party popper (confetti and streamers), big gold foil balloons in the shape of the year rise from behind him and hang above his head, and fireworks go off out the window, day or night.
+
 ## 1.3.5
 
 - Santa week: the collar comes right up to his head, white cuffs, and asleep his hat's on sideways with his antenna out the end and a white bobble on it.
