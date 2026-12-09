@@ -218,6 +218,14 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     const id = st.current;
     if (!id) { log('Nothing on the bench to send off'); return; }
     const b = st.builds[id];
+    const wrong = [].concat(st.failing ? ['tests'] : [], st.buildFailing ? ['build'] : []);
+    if (wrong.length && !b.doneChecked) {
+      b.doneChecked = true;
+      log('Done, but ' + wrong.map((k) => (k === 'tests' ? 'the tests are failing' : 'the last build failed')).join(' and ') + ': he checks in first. Done again sends it off anyway.');
+      ev('doneCheck', { wrong, wake: true });
+      window.postMessage({ type: 'doneChecked', id, wrong }, '*');
+      return;
+    }
     delete st.builds[id]; st.current = null;
     st.outside = st.outside.concat(b.type).slice(-5);
     st.done = st.done.filter((d) => d.id !== id).concat({ id, type: b.type, prog: b.prog }).slice(-5);
@@ -289,6 +297,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
       clearTimeout(st.agentT); st.agentT = setTimeout(() => { log('Agent: gone quiet'); ev('agent', { on: false, quiet: true }); st.level = was; send({ type: 'activity', level: was, away: false, heat: 0.3 }); }, 20000); // (15s in real use, or as soon as you type; shorter here so you can see him get his breath back)
       return;
     }
+    if (n === 'buildOk' || n === 'buildBad') st.buildFailing = n === 'buildBad';
     if (n === 'buildOk' || n === 'buildBad') { log(b.textContent + (n === 'buildBad' ? ': cones stay until a build passes' : '')); ev('buildDone', { ok: n === 'buildOk', wake: w }); return; }
     if (n === 'cleanup' || n === 'essay') { log(b.textContent); ev('commitNote', { note: n, wake: w }); return; }
     if (n === 'installOk' || n === 'installBad') { log(b.textContent); ev('installDone', { ok: n === 'installOk' }); return; }

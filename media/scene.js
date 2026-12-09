@@ -2551,6 +2551,17 @@
       } }]);
       if (Math.random() < 0.5) setTimeout(() => say('kettle', 'Calm down, Dr Frankenstein.', 24), 4000);
     },
+    doneCheck(m) { // Done, with something still failing: he checks, the kettle says what
+      if (!awake) return;
+      const w = m.wrong || [];
+      const what = w.length > 1 ? pickNew(['Still a few red lights on, mind.', "There's still stuff failing, you know."])
+        : w[0] === 'tests' ? pickNew(['The tests are still failing.', 'Those tests are still red.'])
+        : w[0] === 'build' ? pickNew(["The build's still broken.", "The build's still failing, mind."])
+        : pickNew(["There's still errors in the code.", "The code's still got errors in it."]);
+      if (!seq) run([{ n: 30, pose: 'peer', start: () => say('bot', pickNew(['Done? Just let me check...', 'Done, is it? One sec...']), 24) }, { n: 6, pose: 'idle' }]);
+      setTimeout(() => say('kettle', what, 30), 2800);
+      setTimeout(() => say('bot', pickNew(["Your call. Hit Done again if you're sure.", 'Done again and off it goes, if you say so.']), 30), 6200);
+    },
     commitNote(m) { // after one of your commits: a big clear-out, or a message the length of a novel
       if (!awake) return;
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'commitNote')) pendingEvents.push({ ...m, name: 'commitNote' }); return; }

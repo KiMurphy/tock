@@ -4,6 +4,7 @@
 
 - The ceiling light is a vintage industrial pendant now: forest-green enamel, brass fitting, a pull cord.
 - Santa weeks: now and then, Santa and his reindeer fly past the window. Nobody mentions it.
+- Done with something still failing (your tests, the last build, errors in your code): the first time on a ticket, he checks in and the kettle says what's wrong. The button becomes Done anyway, and that sends it off.
 - Running your app in a test or mock mode (`npm run dev:test`, `NODE_ENV=test npm start`, `npm run mock`) counts as starting your app, not as a test run. Same for builds like `npm run build:test`.
 - Builds: the clipboard faces him (we see its back, and the pages he flips over on a long build). Nothing else goes on while he's inspecting. A failed build smokes, and the robot only gets its cone once it has a head; the cone stays on wherever the robot goes.
 

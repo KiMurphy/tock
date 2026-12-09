@@ -103,7 +103,7 @@ let edits = [];
 let editedUris = new Map(); // files you've changed this session (address -> uri); only their errors count
 const baseline = new Map(); // errors each file already had when you first edited it
 const touched = new Map();  // the lines you've changed in each file
-let lastEditAt = 0, broken = false, testsFailing = false;
+let lastEditAt = 0, broken = false, testsFailing = false, testsMine = false, buildFailing = false;
 let focused = vscode.window.state.focused;
 let unfocusedSince = focused ? 0 : Date.now();
 let highSince = 0;
@@ -449,8 +449,26 @@ async function startTicketFlow() {
   setCurrent(id, { type: kind.type, label: id, wake: true });
 }
 
+// What's still wrong, if anything: your tests failing, the last build failed, errors in your code
+function stillWrong() {
+  const w = [];
+  if (testsFailing && testsMine) w.push('tests');
+  if (buildFailing) w.push('build');
+  if (broken) w.push('errors');
+  return w;
+}
 function shipCurrent() {
   const s = getState();
+  const b = s.current && s.builds[s.current];
+  // the first Done on a ticket while something's still failing: he checks in, the kettle says what. Done again ships it.
+  const wrong = stillWrong();
+  if (b && wrong.length && !b.doneChecked) {
+    b.doneChecked = true; setState(s);
+    log(`Done on ${s.current}, but ${wrong.map((k) => ({ tests: 'your tests are failing', build: 'the last build failed', errors: 'there are errors in your code' })[k]).join(' and ')}: he checks in first. Done again sends it off anyway.`);
+    sendEvent('doneCheck', { wrong, wake: true });
+    send({ type: 'doneChecked', id: s.current, wrong });
+    return;
+  }
   if (!s.current || !ship(s.current, 'marked done', true)) vscode.window.showInformationMessage('Nothing on the bench to send off.');
 }
 
@@ -958,6 +976,7 @@ function runEnded(label, code, source, execution) {
   if (r.n > 0) return;
   const bad = r.codes.find((c) => c !== 0);
   if (kind === 'build' && !r.codes.length) { sendEvent('buildDone', { stopped: true }); return; } // stopped without a result
+  if (kind === 'build') buildFailing = bad !== undefined;
   sendEvent(kind === 'install' ? 'installDone' : 'buildDone', { ok: bad === undefined });
 }
 // A test run starting: he gets nervous and the robot paces about until the result comes in
@@ -1019,12 +1038,13 @@ async function testResult(label, oneCode, source, execution) {
   if (code === 0) { const s = getState(); const b = currentBuild(s); if (b) { b.prog = Math.min(0.98, b.prog + (1 - b.prog) * 0.05); setState(s); send({ type: 'progress', prog: b.prog }); } }
   testsFailing = code !== 0;
   sendEvent(code === 0 ? 'pass' : 'fail', { wasFailing });
-  if (!testsFailing) { lastFailing = new Set(); return; }
+  if (!testsFailing) { lastFailing = new Set(); testsMine = false; return; }
   // failing: if it looks like yours, it blows up (and he patches it up straight after so it can be run again);
   // if it's only someone else's tests, the robot's fine and it wisnae him
   const failing = failingFiles(output);
   const verdict = whoseFailure(failing);
   lastFailing = new Set(failing);
+  testsMine = verdict.mine;
   if (verdict.mine) { log(`Tests failing${wasFailing ? ' again' : ''} (${verdict.why}): the robot blows up, then gets patched up for another go`); sendEvent('broke', { tests: true, again: wasFailing }); }
   else { log(`Tests failing, but ${verdict.why}: not yours, so the robot's fine`); sendEvent('notMine'); }
   checkBroken();
@@ -1198,7 +1218,7 @@ async function demo() {
     { label: 'A push', run: () => { lastPush = 0; onPush(currentBranch || 'feature', 'origin'); } },
     { label: 'A Copilot agent edits a load of files', run: () => { agentOn = true; agentUntil = Date.now() + 60000; agentBurst = 13; log('Test: agent working for a minute'); sendEvent('agent', { on: true, wake: true }); } },
     { label: 'Something breaks (errors)', run: () => { broken = true; log('Test: the robot blows up'); sendEvent('broke', { wake: true }); } },
-    { label: 'Errors fixed', run: () => { broken = false; testsFailing = false; log('Test: all clear'); sendEvent('fixed', { wake: true }); } },
+    { label: 'Errors fixed', run: () => { broken = false; testsFailing = false; buildFailing = false; log('Test: all clear'); sendEvent('fixed', { wake: true }); } },
     { label: 'Commit', run: () => onCommit('test', true) },
     { label: 'Tests pass', run: () => sendEvent('pass', { wake: true }) },
     { label: 'Tests fail', run: () => sendEvent('fail', { wake: true }) },
@@ -1307,4 +1327,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { _test: { kindOf, noteFor }, activate, deactivate };
+module.exports = { _test: { kindOf, noteFor, stillWrong, setFlags: (f) => { testsFailing = !!f.tests; testsMine = !!f.tests; buildFailing = !!f.build; broken = !!f.errors; } }, activate, deactivate };

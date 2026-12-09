@@ -68,6 +68,7 @@
     $('b-tip').hidden = asleep || !state.tip; // first day only, until you've used both
     $('b-cancel').hidden = !(newMode && hasWork);
     $('b-done').hidden = !state.current;
+    $('b-done').textContent = checkedFor && checkedFor === state.current ? 'Done anyway' : 'Done';
 
     // the "working on" list: current first, then the rest, then New robot…
     const pick = $('b-pick');
@@ -111,6 +112,7 @@
     $('b-pick').blur();
   });
   let nudgeT = 0;
+  let checkedFor = null; // the ticket he's already checked in about: Done now means done
   $('b-done').onclick = () => { $('b-done').classList.remove('nudge'); post({ type: 'ticketDone' }); };
   // correct a ticket's kind of job or points (e.g. a branch guessed Story, it's really a 1-point bug)
   $('b-edit').onclick = () => {
@@ -135,6 +137,7 @@
       const d = $('b-done'); d.classList.add('nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(() => d.classList.remove('nudge'), 60000);
       return;
     }
+    if (m.type === 'doneChecked') { checkedFor = m.id; render(); return; }
     if (m.type !== 'ticketState') return;
     state = { current: m.current || null, tickets: m.tickets || [], done: m.done || [], awake: !!m.awake, tip: !!m.tip };
     if (Array.isArray(m.kinds) && m.kinds.length) { config = { kinds: m.kinds, points: Array.isArray(m.points) ? m.points : config.points }; applyConfig(); }
