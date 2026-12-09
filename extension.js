@@ -30,6 +30,7 @@ function kinds() {
     .filter((k) => k.name && k.robot !== undefined);
   return list.length ? list : DEFAULT_KINDS.map(([name, r]) => ({ name, robot: ROBOT_KEYS[r] }));
 }
+const isSpike = (b) => /spike|discovery|research|investigat/i.test(kindName(b)); // a look-into-it ticket: he puts the disco into discovery
 const kindName = (b) => (b && b.kind) || ((kinds().find((k) => k.robot === b.type) || {}).name) || TYPE_LABELS[b.type] || 'Story';
 // The points scale: numbers (1, 2, 3, 5...) or labels with a size ("M=3"). Empty means no points.
 function pointsScale() {
@@ -398,7 +399,7 @@ function setCurrent(id, opts) {
     s.current = id;
     setState(s);
     log(`Back to ${id}: ${TYPE_NAMES[s.builds[id].type]} comes out of the crate`);
-    sendEvent('restore', { robot: s.builds[id].type, prog: s.builds[id].prog, label: s.builds[id].label || null, crate: crateList(s), wake: !!opts.wake });
+    sendEvent('restore', { robot: s.builds[id].type, prog: s.builds[id].prog, label: s.builds[id].label || null, spike: isSpike(s.builds[id]), crate: crateList(s), wake: !!opts.wake });
     return;
   }
   const hours = hoursFor(opts.type, opts.points);
@@ -406,7 +407,7 @@ function setCurrent(id, opts) {
   s.current = id;
   setState(s);
   log(`New ticket ${id}: ${kindName(s.builds[id])}, starting a ${TYPE_NAMES[opts.type]}, about ${Math.round(hours * 10) / 10}h of work${ptsText(s.builds[id])}`);
-  sendEvent('startWork', { robot: opts.type, prog: 0, label: opts.label || null, crate: crateList(s), wake: !!opts.wake });
+  sendEvent('startWork', { robot: opts.type, prog: 0, label: opts.label || null, spike: isSpike(s.builds[id]), crate: crateList(s), wake: !!opts.wake });
 }
 
 function ship(id, why, wake) {

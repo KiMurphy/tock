@@ -1027,6 +1027,7 @@
     if (pose === 'oiled') { L = [[64, 44], [60, 54], [64, 60]]; Rr = [[96, 44], [100, 54], [96, 60]]; }
     if (pose === 'awe') { L = [[64, 44], [55, 33], [52, 22]]; Rr = [[96, 44], [105, 33], [108, 22]]; } // hands up, at the sight of it
     if (pose === 'alive') { const j = f % 4 < 2 ? 0 : 1; L = [[64, 44], [54, 34 + j], [50, 24 - j]]; Rr = [[96, 44], [106, 34 - j], [110, 24 + j]]; } // arms flung up, trembling with it
+    if (pose === 'discopoint') { const up = Math.floor(f / 11) % 2 === 0; L = [[64, 44], [56, 52], [64, 58]]; Rr = up ? [[96, 44], [104, 34], [112, 20]] : [[96, 44], [98, 52], [70, 60]]; x.translate(up ? 0 : 1, 0); }
     if (pose === 'popper') { L = [[64, 44], [62, 52], [70, 50]]; Rr = [[96, 44], [104, 36], [104, 26]]; } // a party popper held up
     if (pose === 'duck') { L = [[64, 44], [62, 52], [72, 46]]; Rr = [[96, 44], [100, 54], [96 + (f % 10 < 5 ? 0 : 2), 48]]; } // the duck on his left hand, the other one explaining
     if (pose === 'book' || pose === 'bookopen') { L = [[64, 44], [64, 52], [72, 50]]; Rr = [[96, 44], [96, 52], [88, 50]]; }
@@ -1106,6 +1107,7 @@
     if (pose === 'book' || pose === 'bookopen' || pose === 'armful') { lx = 0; ly = 2; }
     if (pose === 'clipboard') { const up = f % 40 >= 6; lx = up ? 1 : -1; ly = up ? 1 : 2; } // at the robot, then down at the list
     if (pose === 'tip') { lx = 2; ly = 1; }
+    if (pose === 'discopoint') { const up = Math.floor(f / 11) % 2 === 0; lx = up ? 2 : -1; ly = up ? -1 : 2; }
     if (pose === 'yawn') { R(72, 29, 4, 1, K); R(84, 29, 4, 1, K); R(76, 31, 8, 6, K); R(77, 32, 6, 4, '#5a2a2a'); }
     else if (pose === 'stretch' || pose === 'oil' || pose === 'oilR' || pose === 'oilswap' || pose === 'wipe') { [[72, 28], [73, 27], [74, 27], [75, 28], [84, 28], [85, 27], [86, 27], [87, 28]].forEach(([a, b]) => R(a, b, 1, 1, K)); R(77, 33, 6, 1, K); }
     else if (pose === 'whistle') { R(73, 27, 4, 3, GL); R(85, 27, 4, 3, GL); R(79, 32, 3, 3, K); R(80, 33, 1, 1, '#5a2a2a'); }
@@ -2146,7 +2148,7 @@
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
-        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'], 'think');
+        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []), 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26), 3000); } }]);
@@ -2209,6 +2211,7 @@
           ]);
           else { say('bot', line, 32); setTimeout(() => say('kettle', reply, 26), 3400); }
         }
+        else if (what === 'spikedisco') run(spikeDisco(false));
         else if (what === 'cogitate') run([
           { n: 40, pose: 'think', start: () => say('bot', 'Putting the cog in cogitating...', 34) }, // with the cog up, turning
           { n: 34, pose: 'glance', start: () => say('bot', '...It works better written down.', 30) },
@@ -2738,7 +2741,7 @@
 
   function applyTicket(m) {
     pendingTake = null;
-    build = { type: m.robot, prog: m.prog || 0, label: m.label || null };
+    build = { type: m.robot, prog: m.prog || 0, label: m.label || null, spike: !!m.spike };
     stitchedUntil = 0; // stitches belong to the robot that was merged, not the next one
     if (rival) { rival.t = build.type; rival.stage = stageOf(); } // mid-conflict on another ticket: the incoming one matches it
     benchHeat = 0; puff = 8;
@@ -2761,6 +2764,7 @@
       say('bot', (isNew ? 'Right. ' : 'Back to ') + chalkText(m.label) + '.', 30);
     }));
     if (isNew) steps.push({ n: 14, pose: 'bin', end: () => { partCol = pick(PARTC); applyTicket(m); } });
+    if (isNew && m.spike) steps.push(...spikeDisco(true)); // a spike: the disco goes into discovery
     else steps.push({ n: 2, pose: 'idle', end: () => applyTicket(m) });
     if (steps.length) run(steps); else if (isNew) swapTool();
   }
@@ -2814,6 +2818,14 @@
       discoT = 80; react = { p: 'dance', f: 0, n: 80 };
       if (Math.random() < 0.5) setTimeout(() => say('kettle', 'Who said disco is dead?', 30), 1500);
     } else react = { p: 'dance', f: 0, n: 30 };
+  }
+  // Spikes: a Saturday Night Fever point, up and down, under the mirror ball
+  function spikeDisco(first) {
+    return [
+      { n: 4, pose: 'idle', start: () => { discoT = 80; } },
+      { n: 50, pose: 'discopoint', each: (k) => { if (k === 14) say('bot', first ? 'Putting the disco into discovery.' : pickNew(['Discovery in progress.', 'Investigating. With style.', 'Researching the groove.'], 'spikeline'), 30); } }, // a beat of the pose and the mirror ball first
+      { n: 6, pose: 'idle', start: () => { if (first || Math.random() < 0.5) setTimeout(() => say('kettle', first ? "It's a spike, not Saturday Night Fever." : pickNew(['Stayin\' alive, are we?', 'Find anything yet?'], 'spikekettle'), 30), 400); } },
+    ];
   }
   // the antenna as a mirror ball, and spots of light wheeling round the walls
   function disco() {
