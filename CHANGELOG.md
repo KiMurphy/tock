@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.8
+
+- Days of the week. Monday mornings and Fridays get a word from him and a reply from the kettle, once a day. Push on a Friday afternoon and the kettle has views, especially if it's straight to main. Clocking off on a Friday is the end of the week.
+- The preview has a Day dropdown to try Monday morning and Friday afternoon.
+
 ## 1.3.7
 
 - New Year starts the moment you wind him up: popper, "Happy New Year!", and the year's balloons rising steadily up past him. Then a resolution, the kettle's verdict, and back to creating value.

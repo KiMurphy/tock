@@ -1512,6 +1512,38 @@
     R(41, 55, 2, 2, K); R(38, 54, 4, 4, K); R(39, 55, 2, 2, TRIM); // antenna out the end, with the white bobble
   }
   // the first session of a new year: balloons for the year, a party popper, and the usual
+  // days of the week. dayOverride comes from the preview's Day dropdown ('mon' morning, 'fri' afternoon)
+  let dayOverride = null;
+  function weekday() { // { mon, fri, friPm }
+    if (dayOverride === 'mon') return { mon: true, fri: false, friPm: false, am: true };
+    if (dayOverride === 'fri') return { mon: false, fri: true, friPm: true, am: false };
+    const d = new Date(nowMs()), dy = d.getDay(), h = d.getHours();
+    return { mon: dy === 1, fri: dy === 5, friPm: dy === 5 && h >= 13, am: h < 12 };
+  }
+  const MONDAYS = [
+    ['Monday! New week, new robots!', 'Calm down.'],
+    ['Ah, Monday. A fresh start.', 'Same tickets, though.'],
+    ['I love Mondays.', 'Nobody loves Mondays.'],
+    ['Monday morning. Cogs oiled, ready to go!', "Somebody's keen."],
+  ];
+  const FRIDAYS = [
+    ["It's Friday!", "Don't deploy anything."],
+    ["Friday! Let's ship something big.", "Let's not."],
+    ['Nearly the weekend.', "Some of us don't get weekends."],
+    ['Friday. Time to finish everything I started on Monday.', 'Good luck with that.'],
+  ];
+  // the first time he's up on a Monday morning or a Friday: a word about it, then the kettle's
+  function weekdayHello() {
+    const w = weekday(), today = new Date(nowMs()).toDateString(), saved = (vscode.getState && vscode.getState()) || {};
+    if (!((w.mon && w.am) || w.fri) || (!dayOverride && oddHour())) return false;
+    if (!dayOverride && saved.dayHello === today) return false;
+    if (vscode.setState) try { vscode.setState({ ...saved, dayHello: today }); } catch (e) { /* fine */ }
+    const pool = w.mon ? MONDAYS : FRIDAYS, line = pickNew(pool.map((q) => q[0]), w.mon ? 'mondays' : 'fridays'), reply = pool.find((q) => q[0] === line)[1];
+    say('bot', line, 30);
+    setTimeout(() => say('kettle', reply, 26), 3000);
+    nextDaydream = Math.max(nextDaydream, t + 120);
+    return true;
+  }
   let newYearAt = -1e9, nyStart = -1e9, newYear = '';
   function newYearDue() {
     const d = new Date(nowMs());
@@ -1830,7 +1862,8 @@
       awake = true; nextSwap = t + 400;
       if (maybeNewYear()) { /* a new year: straight into it on waking, ahead of any hello */ }
       else if (!pendingEvents.length) {
-        if (!seen || Math.random() < 0.1) { // his very first words, and an occasional repeat
+        if ((seen || dayOverride) && weekdayHello()) { /* Monday morning, or Friday */ }
+        else if (!seen || Math.random() < 0.1) { // his very first words, and an occasional repeat
           const first = !seen;
           say('bot', 'HAL-lo, World!', 26);
           setTimeout(() => say('bot', '...Get it?', 22), 2800);
@@ -2101,6 +2134,11 @@
       if (!awake) return;
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'pushed')) pendingEvents.push({ ...m, name: 'pushed' }); return; } // finish writing up a ticket etc. first
       const after = () => {
+        if (weekday().friPm && (m.main || Math.random() < 0.5)) { // Friday afternoon: the kettle has views
+          if (m.main) { say('kettle', pickNew(['Deploying on a Friday?', 'Straight to main. On a Friday.']), 30); setTimeout(() => say('bot', pickNew(['What could possibly go wrong?', 'Live dangerously!']), 26), 2800); }
+          else { say('kettle', pickNew(['Pushing on a Friday afternoon? Brave.', "Friday push. Bold.", "You know it's Friday, right?"]), 30); setTimeout(() => say('bot', pickNew(['Fortune favours the bold!', "It'll be fine. Probably."]), 26), 2800); }
+          return;
+        }
         if (m.ticket && !m.main && build) {
           say('bot', festive().xmas && Math.random() < 0.3 ? 'Sleigh-ing it.' : pickNew(['Pushed! Is this one done?', 'Off for review, is it?', 'Is that us done with this one?']), 32);
           setTimeout(() => miniSay(pickNew(["Can't wait to get outside!", "I'm nearly done!", 'Is it my turn to go out?'])), 2600);
@@ -2141,7 +2179,7 @@
       if (m.label) steps.push(...boardSteps(m.label, false));
       run(steps);
     },
-    clockOff() { if (awake) { windDown("That's me for the day."); clockOffRemark(); } },
+    clockOff() { if (awake) { windDown(weekday().fri ? "That's me for the week!" : "That's me for the day."); clockOffRemark(); } },
     nightfall() { if (awake) windDown('Is that the time?'); },
     clear(m) { if (build) puff = 10; build = null; crate = m.crate || crate; },
     marshmallow() { if (awake && !seq && !react) marshmallow(); else if (awake) pendingEvents.push({ name: 'marshmallow' }); },
@@ -2552,7 +2590,7 @@
     else if (tc !== undefined && tc < 5) say('kettle', pickNew(["It's a chilly one today.", 'Baltic out there.']), 40);
     else if (k === 'clear' && tc !== undefined && (tc >= 20 || (summer && tc >= 17))) { if (Math.random() < 0.5) say('kettle', 'Taps aff weather!', 40); else sing('♪ Hmm-hmm... sun is shining! ♪'); }
     else if (k === 'clear') { if (Math.random() < 0.6) sing('♪ Hmm-hmm... sun is shining! ♪'); else say('kettle', pickNew(['Lovely day for it.', 'Morning! Look at that sky.']), 40); }
-    else say('kettle', pickNew(['Morning.', 'Morning! Kettle’s on.', 'Another day, eh?']), 40);
+    else { const w = weekday(); say('kettle', w.mon ? pickNew(['Monday. Kettle’s on.', 'Morning. Monday, so be gentle.']) : w.fri ? pickNew(['Friday! Kettle’s on.', 'Morning. Last push of the week.']) : pickNew(['Morning.', 'Morning! Kettle’s on.', 'Another day, eh?']), 40); }
   }
   // Clocking off at an unusual time gets a comment from the kettle
   function clockOffRemark() {
@@ -2561,6 +2599,7 @@
     if (mins < 13 * 60) line = pickNew(['Half day, is it?', 'Skiving off?', 'Done already?']);
     else if (mins < coreEnd - 45) line = pickNew(['Oh, done so soon?', "Finishing at this time? You're stealing a living!"]);
     else if (mins >= lateAfter) line = pickNew(['About time.', 'Finally!']);
+    else if (weekday().fri) line = pickNew(['Have a good weekend.', 'See you Monday.', 'Weekend! Even I get a rest.']);
     else if (Math.random() < 0.5) line = 'Winding down for the night, eh?';
     if (line) setTimeout(() => say('kettle', line, 32), 2200);
   }
@@ -2662,6 +2701,7 @@
       case 'clock': clockOffset = m.offset || 0; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'hours': if (m.coreEnd >= 0) coreEnd = m.coreEnd; if (m.lateAfter >= 0) lateAfter = m.lateAfter; break;
       case 'visible': visible = !!m.on; break;
+      case 'day': dayOverride = m.what || null; if (m.what) try { const sv = (vscode.getState && vscode.getState()) || {}; delete sv.dayHello; vscode.setState && vscode.setState(sv); } catch (e) { /* fine */ } break;
       case 'festive': festiveOverride = m.what || null; if (m.what === 'newyear' && awake) maybeNewYear(); if (m.what === 'santa') festiveChecked = false; break;
       case 'motion': motion = m.mode || 'auto'; c.style.visibility = ''; break;
       case 'sun': sun = m.sun; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
