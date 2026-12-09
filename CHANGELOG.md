@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.8
+
+- Waking him in the middle of the night, or very early, gets a different greeting from him and the kettle (no more "Another day, eh?" at midnight).
+- Hotfix branches: the workshop is a wee bit on fire. This is fine.
+
 ## 1.1.7
 
 - One of his sleep mumbles now fits the evening as well as the morning.

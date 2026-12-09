@@ -97,7 +97,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   <section class="card">
     <h2>Tickets</h2>
     <p>Use the bar under the scene, as you would in VS Code. These test the extra cases.</p>
-    <div class="row"><button class="btn ghost" id="branch">Check out a branch with an ID in it</button> <button class="btn ghost" id="ondev">Start editing on develop</button> <button class="btn ghost" id="onmain">Start editing on main</button> <button class="btn ghost" id="offdev">Back to the ticket's branch</button></div>
+    <div class="row"><button class="btn ghost" id="branch">Check out a branch with an ID in it</button> <button class="btn ghost" id="ondev">Start editing on develop</button> <button class="btn ghost" id="onmain">Start editing on main</button> <button class="btn ghost" id="hotfix">Check out a hotfix branch</button> <button class="btn ghost" id="nohotfix">Leave the hotfix branch</button> <button class="btn ghost" id="offdev">Back to the ticket's branch</button></div>
   </section>
 
   <section class="card">
@@ -230,6 +230,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
   const editing = () => { const btn = document.querySelector('[data-a="2"]'); if (btn && st.level < 2) btn.click(); }; // editing counts as working, as it does for real
   $('ondev').onclick = () => { log('Editing on develop: he chalks it up on the board'); ev('branchFlag', { branch: 'develop', wake: wake() }); editing(); };
   $('onmain').onclick = () => { log('Editing on main: he chalks it up, and main descends'); ev('branchFlag', { branch: 'main', wake: wake() }); editing(); };
+  $('hotfix').onclick = () => { log('Hotfix branch: this is fine'); ev('hotfix', { on: true }); };
+  $('nohotfix').onclick = () => { log('Off the hotfix branch'); ev('hotfix', { on: false }); };
   $('offdev').onclick = () => { log('Off develop: the ticket goes back up on the board'); ev('branchFlag', { branch: null }); };
   $('branch').onclick = () => { br++; const id = ['PAY-' + (880 + br), 'feature/AB-' + (12 + br)][br % 2]; const key = id.match(/[A-Z][A-Z0-9]+-\d+/)[0]; log('Git: on branch ' + id + ', ticket ' + key); startTicket(key, br % 4); };
 

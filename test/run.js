@@ -10,7 +10,7 @@ const fs = require('fs');
 
 const root = path.join(__dirname, '..');
 const expect = {
-  branchflag: ['checkout develop: nothing', 'edit on develop: develop\n', 'then main: develop, back, main', 'back to the ticket: develop, back, main, back', 'ticket from the bar on main, then editing: nothing'],
+  branchflag: ['checkout develop: nothing', 'edit on develop: develop\n', 'then main: develop, back, main', 'back to the ticket: develop, back, main, back', 'ticket from the bar on main, then editing: nothing', 'hotfix events: true, false'],
   installs: ['after one of two runs: testStart\n', 'two test runs: testStart, fail', 'installs: installStart, installDone(ok), installStart, installDone(failed)', 'agent seen: no', '"npx playwright install" started: parcels arriving'],
   agent: ['agent writing in the open file: still on', 'you typing: ended', 'a checkout git reported late: no agent', 'agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],
   clockoff: ['panel reopened after clocking off: awake false | clockedOff true', 'next day: clockedOff false'],

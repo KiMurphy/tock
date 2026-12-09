@@ -39,5 +39,8 @@ const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchF
   wv.r({ type: 'startTicket', id: 'ENG-7', robot: 1 });
   skew += 10000; type(); type();
   console.log('ticket from the bar on main, then editing:', flags() || 'nothing');
+  sent.length = 0;
+  set({ name: 'hotfix/payments-down' }); set({ name: 'main' });
+  console.log('hotfix events:', sent.filter((m) => m.type === 'event' && m.name === 'hotfix').map((m) => m.on).join(', '));
   process.exit(0);
 })();

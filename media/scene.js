@@ -1265,6 +1265,30 @@
   }
   function leaveAngel() { if (angel && angel.leaveAt === undefined) angel.leaveAt = t; }
 
+  // ---------- hotfix: the workshop's a wee bit on fire ----------
+  // On a branch with "hotfix" in its name: small flames along the bench and by the bin, smoke, a red tinge.
+  // After a minute it settles to embers; a failing test makes it flare up again. He's fine. It's fine.
+  let hotfix = false, hotAt = 0, hotFlare = -1e9;
+  const FIRES = [[36, 61], [131, 61], [109, 89], [126, 92]];
+  function hotHeat() { // 1 = blazing, ~0.3 = embers
+    if (!hotfix) return 0;
+    const since = Math.min(t - hotAt, t - hotFlare);
+    return since < 600 ? 1 : since < 660 ? 1 - (since - 600) / 60 * 0.7 : 0.3;
+  }
+  function drawHotfix() {
+    const h = hotHeat(); if (!h) return;
+    x.save(); x.globalAlpha = 0.07 * h; R(0, 0, 160, 100, '#e0603a'); x.restore();
+    FIRES.forEach(([fx, fy], i) => {
+      if (h < 0.5 && i % 2) return; // embers: only some of them
+      const tall = Math.round((h > 0.5 ? 5 : 2) + ((t + i * 7) % 6 < 3 ? 1 : 0));
+      for (let k = 0; k < tall; k++) {
+        const w = Math.max(1, Math.round((tall - k) * 0.8)), wob = ((t + i * 3 + k) % 4 < 2) ? 0 : 1;
+        R(fx - Math.floor(w / 2) + wob - (k > tall / 2 ? 0 : 0), fy - k, w, 1, k < tall * 0.35 ? '#e0603a' : k < tall * 0.7 ? '#f2a03c' : '#f6c84c');
+      }
+      if (t % (h > 0.5 ? 6 : 12) === i % 6) parts.push({ x: fx, y: fy - tall, dx: rnd(-0.15, 0.15), dy: -0.35, l: 24, l0: 24, c: '#7a7070', cloud: 1, rs: 0.3 });
+    });
+  }
+
   // ---------- parcels (installs) ----------
   function parcelBox(px, py, s) { // a cardboard box with tape down the middle, s = 1 full size
     const w = Math.max(4, Math.round(11 * s)), h = Math.max(3, Math.round(8 * s));
@@ -1314,6 +1338,7 @@
       R(bx, by + 2, 12, 12, K); R(bx + 1, by + 2, 10, 11, '#6e767e'); R(bx + 2, by + 3, 1, 9, '#8a929a');
       [5, 9].forEach((yy) => R(bx + 1, by + yy, 10, 1, '#5e666e')); }
     drawParcels();
+    drawHotfix();
     // crate of shelved tickets, in the corner by the furnace
     const inCrate = benchTaken() && build ? [build.type].concat(crate) : crate; // yours waits in here while main has the bench
     if (inCrate.length) {
@@ -1514,7 +1539,10 @@
           say('bot', 'HAL-lo, World!', 26);
           setTimeout(() => say('bot', '...Get it?', 22), 2800);
           if (!first) setTimeout(() => say('kettle', 'Every time.', 24), 4800);
-        } else say('bot', pickNew(MORNINGS), 30);
+        } else {
+          const odd = oddHour();
+          say('bot', odd === 'late' ? pickNew(["This isn't morning.", 'Is it... still today?']) : odd === 'early' ? pickNew(['Too early for this.', 'Is the sun even up?']) : pickNew(MORNINGS), 30);
+        }
       }
       seen = true;
     }
@@ -1952,6 +1980,18 @@
       else if (want) steps.push(...boardSteps(want, false, () => say('bot', 'Back to ' + want + '.', 26)));
       run(steps);
     },
+    hotfix(m) { // on (or off) a hotfix branch
+      const on = !!m.on;
+      if (on === hotfix) return;
+      if (on) {
+        hotfix = true; hotAt = t;
+        if (awake) { say('bot', 'This is fine.', 30); setTimeout(() => { if (hotfix) say('kettle', 'It is not fine.', 26); }, 3000); }
+      } else {
+        hotfix = false;
+        for (const [fx, fy] of FIRES) for (let i = 0; i < 4; i++) parts.push({ x: fx + rnd(-2, 2), y: fy - 2, dx: rnd(-0.3, 0.3), dy: rnd(-0.6, -0.2), l: 20, l0: 20, c: '#8a8a8a', cloud: 1 });
+        if (awake) say('bot', 'Phew.', 22);
+      }
+    },
     installStart() { // the first of any installs running: deliveries
       installing = true; installNagged = false; unpackFrom = -1;
       if (!parcels.length) { addParcel(); nextParcel = t + 24; }
@@ -2056,6 +2096,7 @@
       say('bot', was ? pickNew(['Phew!', 'Green! Grand.', 'Knew it all along.']) : pickNew(['Grand.', 'Lovely.']), 20);
     },
     fail(m) {
+      if (hotfix) hotFlare = t; // that's it flaring up again
       if (waitNerves('fail', m)) return;
       testing = false;
       if (build) return; // a failing run blows the robot up instead (see broke)
@@ -2188,8 +2229,16 @@
     }
     x.globalAlpha = 1;
   }
-  // The kettle's good morning depends on what it's like out
+  // Waking him at an odd hour: the middle of the night (finishing time until 5am), or very early (5 till 7)
+  function oddHour() {
+    const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
+    return mins < 5 * 60 || mins >= lateAfter ? 'late' : mins < 7 * 60 ? 'early' : '';
+  }
+  // The kettle's good morning depends on what it's like out (and what time it is)
   function morningKettle() {
+    const odd = oddHour();
+    if (odd === 'late') { say('kettle', pickNew(['Do you know what time it is?', 'At this hour?']), 40); return; }
+    if (odd === 'early') { say('kettle', Math.random() < 0.25 ? 'Release day, is it?' : pickNew(['Early start, eh?', 'Up with the lark.']), 40); return; }
     const k = weather.kind, tc = weather.temp, month = new Date(nowMs()).getMonth(), summer = month >= 4 && month <= 8;
     const sing = (song) => { // the singing kettle: a song title, notes either side, and sometimes a wee boast after
       say('kettle', song, 34);
@@ -2292,6 +2341,7 @@
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
         crate = m.crate || []; pendingEvents = []; pendingTake = null; broken = !!m.broken;
         boardBranch = m.flagBranch || null; angel = null;
+        hotfix = !!m.hotfix; hotAt = t - 700; // already on a hotfix after a reload: embers, no fuss
         if (boardBranch && /^(main|master)$/i.test(boardBranch)) startAngel(true); // already on main: it's simply there
         boardText = boardWant(); boardN = layout(boardText).length;
         outside = (m.outside || []).slice(-5).map((ti, i) => ({ t: ti, x: WX + 4 + i * 7, v: (i % 2 ? 0.3 : -0.3), hop: 0 }));

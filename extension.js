@@ -201,6 +201,7 @@ function sendInit() {
     crate: crateList(s),
     outside: s.outside,
     flagBranch: s.flagBranch || null,
+    hotfix: isHotfix(currentBranch),
     broken,
     weather,
     sun,
@@ -657,7 +658,12 @@ function flagBranchIfMain() {
   log(`Editing on ${currentBranch}: he chalks it up on the board`);
   sendEvent('branchFlag', { branch: currentBranch });
 }
+// A branch with "hotfix" in its name: the workshop is (a wee bit) on fire
+let lastBranchName = null;
+const isHotfix = (name) => !!name && /hot-?fix/i.test(name);
 function onBranch(name) {
+  if (isHotfix(name) !== isHotfix(lastBranchName)) { log(isHotfix(name) ? `Hotfix branch: this is fine` : 'Off the hotfix branch: the fire is out'); sendEvent('hotfix', { on: isHotfix(name) }); }
+  lastBranchName = name;
   const before = getState(), flagged = before.flagBranch, wasCurrent = before.current;
   if (before.quietOn && before.quietOn !== name) { delete before.quietOn; setState(before); }
   onBranchInner(name);
