@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.10
+
+- As main comes down from on high, he stops what he's doing and gazes up, hands raised, until it's landed.
+
 ## 1.1.9
 
 - The hotfix fire is a proper bin fire now, with flames on the bench too. Leave the branch and it gets put out: usually by a sprinkler on his antenna, now and then by the kettle.

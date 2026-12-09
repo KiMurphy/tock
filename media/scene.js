@@ -980,6 +980,7 @@
     if (pose === 'content') L = [[64, 44], [66, 52], [78, 52]];
     if (pose === 'pin') L = [[64, 44], [48, 38], [32, 47]];
     if (pose === 'oiled') { L = [[64, 44], [60, 54], [64, 60]]; Rr = [[96, 44], [100, 54], [96, 60]]; }
+    if (pose === 'awe') { L = [[64, 44], [55, 33], [52, 22]]; Rr = [[96, 44], [105, 33], [108, 22]]; } // hands up, at the sight of it
     if (pose === 'flex') { // arms straight out, then up into a double biceps
       if (f < 6) { L = [[64, 44], [52, 44], [42, 44]]; Rr = [[96, 44], [108, 44], [118, 44]]; }
       else { L = [[64, 44], [51, 44], [52, 31]]; Rr = [[96, 44], [109, 44], [108, 31]]; }
@@ -1037,7 +1038,7 @@
     if (['wreck', 'tape', 'frantic', 'sweep', 'glue'].includes(pose)) { lx = 1; ly = 1; }
     if (pose === 'hatch' || pose === 'hatchpull') { lx = -1; ly = 2; }
     if (pose === 'peer') { lx = -1; ly = 1; }
-    if (pose === 'signal') { lx = 0; ly = -1; } // eyes up at his antenna
+    if (pose === 'signal' || pose === 'awe') { lx = 0; ly = -1; } // eyes up (at his antenna, or at main coming down)
     if (pose === 'window') { lx = 2; ly = -1; }
     if (pose === 'yawn' || pose === 'droop') ly = 2;
     if (pose === 'feat') { lx = -1; ly = 1; }
@@ -1265,7 +1266,9 @@
     crateWas = !!quiet;
     if (quiet || !awake) return;
     say('kettle', '*angelic music plays*', 30);
-    if (!seq && !react) run([{ n: 12, pose: 'freeze' }, { n: 40, pose: 'idle' }]);
+    // he stops whatever he's doing and gazes up, hands raised, until it's landed (a furnace trip or the like is left to finish)
+    const awe = [{ n: 6, pose: 'freeze' }, { n: AF.land + 4, pose: 'awe' }, { n: 6, pose: 'idle' }];
+    if (!react && ox === 0 && (!seq || !seq.steps.some((st) => st.pose === 'walk' || st.pose === 'carry'))) run(awe);
   }
   function leaveAngel() { if (angel && angel.leaveAt === undefined) angel.leaveAt = t; }
 
