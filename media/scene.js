@@ -1466,7 +1466,7 @@
     ['Have yourself a merry little sprint.', "It's still two weeks."],
     ['Merge-y Christmas!', 'Bah. Humbug.'],
     ["Yule log? I've got plenty of logs.", 'Christmas starts earlier every year.'],
-    ['O Christmas tree, how lovely is your git tree.', 'Who put tinsel in my spout?'],
+    ['O git tree, O git tree, how lovely are your branches.', 'Who put tinsel in my spout?'],
   ];
   function costumeAsleep() { // slumped over: the hat's still on
     const fe = festive(); if (!fe.santa) return;

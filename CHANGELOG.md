@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- O git tree, O git tree, how lovely are your branches.
+
 ## 1.3.1
 
 - The star on his antenna is a proper five-pointed star now, warm white with a soft glow. The tinsel glints slowly instead of flickering.
