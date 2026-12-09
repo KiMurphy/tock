@@ -4,6 +4,7 @@
 
 - The ceiling light is a vintage industrial pendant now: forest-green enamel, brass fitting, a pull cord.
 - Santa weeks: now and then, Santa and his reindeer fly past the window. Nobody mentions it.
+- Builds: the clipboard faces him (we see its back, and the pages he flips over on a long build). Nothing else goes on while he's inspecting. A failed build smokes, and the robot only gets its cone once it has a head; the cone stays on wherever the robot goes.
 
 ## 1.3.9
 

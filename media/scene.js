@@ -184,7 +184,7 @@
   }
   // Starting work after a proper think: now and then he says so, and the kettle has an opinion.
   function backToWork(force) {
-    if (!force && (!awake || seq || react || away || !build || Math.random() > 0.35 || t < nextGetGoing)) return;
+    if (!force && (!awake || seq || react || away || site || !build || Math.random() > 0.35 || t < nextGetGoing)) return;
     nextGetGoing = t + 12000; // twenty minutes at most once
     const pairs = [
       ['Right. ~~Tock~~ Talk is cheap.', "Oh, he's actually doing something."],
@@ -439,7 +439,16 @@
 
   // Whatever is on the robot (glue, tape, a fresh gold shine), drawn where the robot sits on the bench;
   // shift the canvas first to draw it on the robot wherever it is (in his hand, say).
+  // the wee cone on the build robot's head (on a failed build), drawn as if the robot were at (84, 66), like the tape and glue
+  const HEADS = { 0: [92, 58, 4], 1: [91, 54, 5], 2: [91, 54, 5], 3: [91, 56, 4], 4: [91, 54, 5], 5: [89, 58, 4] };
+  function headCone() {
+    if (!cones || !build || broken || stageOf() < 3) return; // no head, no cone
+    const [hx, hy, sz] = HEADS[build.type] || HEADS[1], c = hx + Math.floor(sz / 2);
+    [[1, '#ff6a1a'], [1, '#ff6a1a'], [3, '#f3ead2'], [3, '#ff6a1a']].forEach(([w, col], i) => { const yy = hy - 5 + i; R(c - Math.floor(w / 2) - 1, yy, w + 2, 1, K); R(c - Math.floor(w / 2), yy, w, 1, col); });
+    R(c - 3, hy - 1, 7, 1, K);
+  }
   function stuckOn() {
+    headCone();
     if (!build || broken) return;
     if (t < goldUntil) { const gy = botTop() - 57; [[85, 61, 2], [87, 60, 1], [88, 59, 2], [90, 58, 1], [91, 59, 1]].forEach(([a, b, w]) => R(a, b + gy, w, 1, '#eef2f5')); R(86, 62 + gy, 1, 2, '#eef2f5'); R(91, 60 + gy, 1, Math.min(3, 6 - gy), '#eef2f5'); } // dribbles of glue
     if (t < stitchedUntil) { // merged: stitched down the middle where the two halves joined
@@ -921,6 +930,7 @@
       if (carrying) {
         if (pose === 'sfire') { x.save(); x.beginPath(); x.rect(-ox, 47, 15, 12); x.clip(); hotMini(tx - 5, ty + 5, carryHeat); x.restore(); }
         else hotMini(tx - 5, ty + 6, carryHeat);
+        x.save(); x.translate(tx - 5 - 84, ty + 6 - 66); headCone(); x.restore();
       }
     }
     if (pose === 'stoast' || (pose === 'seat' && seq && seq.f < 12)) {
@@ -1020,7 +1030,7 @@
     if (pose === 'popper') { L = [[64, 44], [62, 52], [70, 50]]; Rr = [[96, 44], [104, 36], [104, 26]]; } // a party popper held up
     if (pose === 'duck') { L = [[64, 44], [62, 52], [72, 46]]; Rr = [[96, 44], [100, 54], [96 + (f % 10 < 5 ? 0 : 2), 48]]; } // the duck on his left hand, the other one explaining
     if (pose === 'book' || pose === 'bookopen') { L = [[64, 44], [64, 52], [72, 50]]; Rr = [[96, 44], [96, 52], [88, 50]]; }
-    if (pose === 'clipboard') { L = [[64, 44], [64, 52], [72, 50]]; const tick = f % 40 < 6; Rr = [[96, 44], [96, 52], [tick ? 78 + (f % 2) : 84, tick ? 48 : 50]]; } // clipboard up, pen at the ready
+    if (pose === 'clipboard') { L = [[64, 44], [64, 52], [70, 54]]; const tick = f % 40 < 6, flip = site && t - site.at >= 90 && (t - site.at) % 90 < 5; Rr = [[96, 44], [96, 52], flip ? [76, 38] : [tick ? 78 + (f % 2) : 84, tick ? 46 : 50]]; } // clipboard up, pen at the ready (or flipping a page)
     if (pose === 'armful') { L = [[64, 44], [64, 52], [74, 50]]; Rr = [[96, 44], [96, 52], [88, 50]]; }
     if (pose === 'tip') { const k = seq ? Math.min(1, seq.f / 6) : 1; L = [[64, 44], [70, 48], [Math.round(78 + k * 16), Math.round(48 - k * 4)]]; Rr = [[96, 44], [104, 46], [Math.round(98 + k * 10), Math.round(48 - k * 6)]]; } // over to the right, and out it goes
     if (pose === 'flex') { // arms straight out, then up into a double biceps
@@ -1161,10 +1171,16 @@
       R(64, 41, 32, 12, K); R(65, 42, 14, 10, '#f3ead2'); R(81, 42, 14, 10, '#f3ead2'); R(79, 42, 2, 10, '#c8c0a8');
       for (let yy = 44; yy < 51; yy += 2) { R(66, yy, 12, 1, '#a8a090'); R(82, yy, 12 - ((yy * 7) % 5), 1, '#a8a090'); }
     }
-    if (pose === 'clipboard') { // board, paper, clip, and a tick for each check so far
-      R(68, 42, 12, 15, K); R(69, 43, 10, 13, '#a07a52'); R(70, 45, 8, 10, '#f3ead2'); R(71, 41, 6, 3, K); R(72, 42, 4, 1, '#9aa3ad');
-      const done = site ? Math.min(4, Math.floor((t - site.at) / 40)) : 4;
-      for (let i = 0; i < 4; i++) { R(71, 47 + i * 2, 4, 1, '#9aa3ad'); if (i < done) { R(76, 47 + i * 2, 1, 1, '#3a9a52'); R(77, 46 + i * 2, 1, 1, '#3a9a52'); } }
+    if (pose === 'clipboard') { // facing him: we see the back of the board, the clip, and any sheets he's flipped over the top
+      const el = site ? t - site.at : 0, PAGE = 90, flipped = Math.min(3, Math.floor(el / PAGE)), mid = el >= PAGE && el % PAGE < 5;
+      R(68, 42, 12, 15, K); R(69, 43, 10, 13, '#6b4630'); R(69, 43, 1, 13, '#7a5236');
+      for (let i = 0; i < flipped; i++) { // folded back over the top, the writing upside down to us
+        const len = 9 - i, yy = 43;
+        R(69, yy, 10, len + 1, K); R(70, yy, 8, len, i % 2 ? '#e8e2d0' : '#f3ead2');
+        for (let ly = yy + 2; ly < yy + len - 1; ly += 2) R(71 + ((ly + i) % 3 === 0 ? 2 : 0), ly, 5 - ((ly + i) % 2), 1, '#8a8a90');
+      }
+      if (mid) { R(69, 36, 10, 7, K); R(70, 37, 8, 6, '#f3ead2'); R(71, 39, 5, 1, '#a8a090'); } // a sheet going over
+      R(71, 40, 6, 3, K); R(72, 41, 4, 1, '#9aa3ad'); // the clip
     }
     if (pose === 'armful' || (pose === 'tip' && seq && seq.f < 4)) { // a big stack of printed-out code
       R(70, 36, 22, 14, K); for (let i = 0; i < 6; i++) R(71 + (i % 2), 37 + i * 2, 20, 2, i % 2 ? '#e8e2d0' : '#f3ead2');
@@ -1643,7 +1659,9 @@
       if ((site.n++) % 2 === 1 && ambientOk()) say('bot', pickNew(INSPECT, 'inspect'), 22);
     }
   }
-  function conesOut() { // round the robot on the bench, and the obligatory one on its head
+  let smokeUntil = -1e9;
+  function conesOut() { // round the robot on the bench (and the obligatory one on its head, see headCone)
+    if (t < smokeUntil && t % 2 === 0) { const [bx, by] = build && !mini ? botAt : [88, 66]; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 8, dx: rnd(-0.2, 0.3), dy: rnd(-0.7, -0.4), l: 26, l0: 26, c: pick(['#5a5a60', '#6a6a70', '#7a7a80']), cloud: 1, rs: 0.7 }); }
     if (!cones) return;
     cone(68, 66); cone(101, 66); cone(108, 66);
   }
@@ -1840,7 +1858,6 @@
         if (t % 3 === 0) parts.push({ x: 86 + rnd(0, 8), y: botTop() - 2, dx: rnd(-0.2, 0.2), dy: -0.45, l: 20, l0: 20, c: '#5a5a60', cloud: 1, rs: 0.6 });
       }
       stuckOn();
-      if (cones && stageOf() >= 1) cone(87, botTop() + 1); // on its head. Obviously.
       x.restore();
       if (rival && !moving) drawRival();
       drawOrb();
@@ -2125,7 +2142,7 @@
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
     if (awake && !seq && !react && !away && ox === 0 && !mini && ambientOk()) {
-      if (rival || (angel && !angelResting())) { /* a conflict on the bench, or main arriving: no daydreams, he's busy */ }
+      if (rival || (angel && !angelResting()) || site) { /* a conflict on the bench, main arriving, or a build being inspected: no daydreams, he's busy */ }
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
@@ -2510,7 +2527,7 @@
       const was = site; site = null;
       if (m && m.stopped) return;
       if (m && m.ok === false) { // the beacon on his head flashes; cones round the robot until a build passes
-        cones = true; beaconAt = t;
+        cones = true; beaconAt = t; smokeUntil = t + 45;
         if (!awake) return;
         if (!seq) run([{ n: 4, pose: 'freeze' }, { n: 44, pose: 'alarm' }]); // the beacon has the stage to itself for a moment, then he speaks
         setTimeout(() => say('bot', pickNew(['Build failed! Nobody move.', 'Stop! Stop the build!', 'Incident on site!'], 'buildfail'), 26), 2600);
