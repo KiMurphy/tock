@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- He stops drawing while his panel is hidden or VS Code is minimised, and carries on where he was when you can see him again.
+- Follows your system's reduce-motion setting (and VS Code's Reduce Motion). Calm keeps him moving and working without the flicker and flash: steady flames and glows, no rattling kettle, fewer particles. A new **Motion** setting lets you choose: auto, full, calm, or still (the picture updates every couple of seconds or when someone speaks).
+- **Tock: Report a problem**, in his menu and the Command Palette: opens a GitHub issue in your browser with the versions and recent log filled in, for you to check before posting.
+
 ## 1.1.15
 
 - Marked a ticket done, then back editing on its branch (review changes, say)? The robot comes back in through the door and the ticket goes back on the board. Not in the first minute after marking it done, and not if you've started another ticket since.

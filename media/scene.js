@@ -79,6 +79,13 @@
   // ---------- state ----------
   let t = 0, ox = 0, pose = 'idle', dir = -1, seq = null, held = 0, hasTool = true;
   let lamp = 0, dk = 0, fb = 0, letter = null, look = 0, parts = [];
+  // Motion: 'full', 'calm' (the system's reduce-motion, VS Code's Reduce Motion, or the setting) or 'still'.
+  // Calm keeps him moving and working, but takes out the flicker and flash: steady flames and glows, no rattling,
+  // half the particles. Still is calm, and the picture only updates every couple of seconds or when someone speaks.
+  let motion = 'auto';
+  const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const motionMode = () => (motion === 'auto' ? (reduceQuery && reduceQuery.matches ? 'calm' : 'full') : motion);
+  const calm = () => motionMode() !== 'full';
   let build = null;            // { type, prog }
   let crate = [];              // shelved builds (types) for other branches
   // An install running: parcels come in at the door and stack up beside it. Done, he unpacks them;
@@ -755,8 +762,8 @@
     if (fb && t % 2 === 0) parts.push({ x: 4 + Math.random() * 10, y: 46, dx: Math.random() - 0.3, dy: -0.8, l: 10, c: Math.random() < 0.5 ? '#f6c84c' : '#e07a34' });
     if (kettleTrip()) { /* out on a job: drawn in front of everything, in drawHotfix */ } else if (!kHeld) {
       const fs = kettleStage(), whistling = fs === 3;
-      const kj = (fs === 2 || whistling) && t % 2 ? 1 : 0;
-      kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0);
+      const kj = (fs === 2 || whistling) && t % 2 && !calm() ? 1 : 0;
+      kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0 && !calm());
       if (whistling) for (let i = 0; i < 2; i++) parts.push({ x: 1, y: 24 - kj, dx: rnd(-0.5, -0.1), dy: rnd(-1.6, -1.1), l: 14, l0: 14, c: '#ffffff', cloud: 1, rs: 0.3 });
       // a trail of steam from the spout: a faint wisp when warm, a proper plume when it's tea time
       const hh = fs === 4 ? 0.3 : fs >= 2 ? 1 : asked ? Math.max(heat, 0.9) : awake ? Math.max(heat, 0.12) : heat;
@@ -780,7 +787,7 @@
     if (!awake) return 0;
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     if (mins < coreEnd) return 0;
-    const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 0.12), 1.5); // all the way down to nothing between swells
+    const pulse = calm() ? 0.6 : Math.pow(0.5 + 0.5 * Math.sin(t * 0.12), 1.5); // all the way down to nothing between swells (calm: a steady glow)
     return (mins >= lateAfter ? 0.6 : 0.32) * pulse;
   }
   function wallClock() {
@@ -1294,7 +1301,7 @@
   }
   function flame(fx, fy, w, h, i) { // a tongue of flame sitting on (fx, fy), flickering and leaning
     for (let k = 0; k < h; k++) {
-      const q = k / h, lean = Math.round(Math.sin((t + i * 5) * 0.9 + k * 0.5) * q * 1.6);
+      const q = k / h, lean = calm() ? 0 : Math.round(Math.sin((t + i * 5) * 0.9 + k * 0.5) * q * 1.6);
       const ww = Math.max(1, Math.round(w * Math.pow(1 - q, 0.75)));
       const x0 = fx - Math.floor(ww / 2) + lean, y = fy - k;
       R(x0, y, ww, 1, '#d8482a');
@@ -1316,12 +1323,12 @@
     x.save(); x.globalAlpha = 0.07 * heat; R(0, 0, 160, 100, '#e0603a'); x.restore();
     FIRES.forEach((F, i) => {
       if (heat < 0.6 && !F.ember) return; // embers: just the bin and a corner of the bench
-      const flick = (t + i * 7) % 5 < 2 ? 1 : 0;
+      const flick = !calm() && (t + i * 7) % 5 < 2 ? 1 : 0;
       const h = Math.max(2, Math.round(F.h * (0.35 + 0.65 * Math.min(1, heat)) + flick)), w = Math.max(2, Math.round(F.w * (0.6 + 0.4 * heat)));
       flame(F.x, F.y, w, h, i);
       if (w > 6) { flame(F.x - 3, F.y, w - 4, h - 3, i + 2); flame(F.x + 3, F.y, w - 4, h - 4, i + 4); } // the bin gets a few tongues
       if (t % (heat > 0.6 ? 5 : 11) === i % 5) parts.push({ x: F.x, y: F.y - h, dx: rnd(-0.15, 0.15), dy: -0.35, l: 26, l0: 26, c: '#6e6464', cloud: 1, rs: 0.35 });
-      if (heat > 0.6 && Math.random() < 0.06) parts.push({ x: F.x + rnd(-2, 2), y: F.y - h, dx: rnd(-0.4, 0.4), dy: rnd(-1, -0.5), l: 9, c: '#f6d860' }); // sparks
+      if (heat > 0.6 && !calm() && Math.random() < 0.06) parts.push({ x: F.x + rnd(-2, 2), y: F.y - h, dx: rnd(-0.4, 0.4), dy: rnd(-1, -0.5), l: 9, c: '#f6d860' }); // sparks
       if (douse && Math.random() < 0.3) parts.push({ x: F.x + rnd(-3, 3), y: F.y - 2, dx: rnd(-0.2, 0.2), dy: rnd(-0.7, -0.3), l: 18, l0: 18, c: '#ffffff', cloud: 1, rs: 0.4 }); // hissing out
     });
   }
@@ -1843,7 +1850,7 @@
     if (!seq) { if (kHeld || carrying) letGo(); if (awake && !hasTool && !writing) hasTool = true; }
     light();
     disco();
-    parts = parts.filter((p) => p.l-- > 0);
+    parts = parts.filter((p) => p.l-- > 0 && (p.kept || !(p.kept = true) || !calm() || p.note || p.drop || Math.random() < 0.5)); // calm: half as many
     parts.forEach((p) => { p.x += p.dx; p.y += p.dy; if (p.wob !== undefined) p.x += Math.sin((p.l + p.wob) * 0.35) * 0.2; if (p.grav) p.dy += 0.12; if (p.drop) { R(p.x, p.y, 1, 2, K); R(p.x, p.y, 1, 1, '#e8eef2'); } else if (p.note) { R(p.x, p.y, 2, 2, p.c); R(p.x + 1, p.y - 3, 1, 3, p.c); R(p.x + 2, p.y - 3, 1, 1, p.c); } else if (p.z) { R(p.x, p.y, 3, 1, p.c); R(p.x + 1, p.y + 1, 1, 1, p.c); R(p.x, p.y + 2, 3, 1, p.c); } else if (p.cloud) { const k = p.l / p.l0, r = Math.max(1, Math.round((1 + (1 - k) * 3.5) * (p.rs || 1))); x.globalAlpha = 0.6 * Math.min(1, k * 1.6); R(p.x - r, p.y - r + 1, r * 2, r * 2 - 2, p.c); R(p.x - r + 1, p.y - r, r * 2 - 2, r * 2, p.c); x.globalAlpha = 1; }
       else if (p.big) R(p.x - 1, p.y - 1, 3, 3, p.c); else R(p.x, p.y, 1, 1, p.c); });
     bubbles();
@@ -2420,6 +2427,8 @@
       case 'rampSpeed': rampMul = Math.max(1, +m.mul || 1); if (!awake) nextDream = t + Math.floor(rnd(50, 300) / rampMul); break;
       case 'clock': clockOffset = m.offset || 0; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'hours': if (m.coreEnd >= 0) coreEnd = m.coreEnd; if (m.lateAfter >= 0) lateAfter = m.lateAfter; break;
+      case 'visible': visible = !!m.on; break;
+      case 'motion': motion = m.mode || 'auto'; c.style.visibility = ''; break;
       case 'sun': sun = m.sun; dk = daylight(nowMs()); phase = dayPhase(nowMs()); break;
       case 'event':
         if (!awake && m.wake && events[m.name]) { pendingEvents.push(m); quickWake(); break; }
@@ -2466,7 +2475,20 @@
   if (window.ResizeObserver && wrap.parentElement) new ResizeObserver(fit).observe(wrap.parentElement);
   fit();
 
-  setInterval(draw, 100);
+  // Only drawn while you can see him: when the panel's hidden behind another tab or VS Code is minimised, the
+  // frames stop (and everything picks up where it was when he's back in view). Saves battery for nothing lost.
+  let visible = true, snapped = -1e9, snapSaid = -1e9;
+  const still = document.createElement('canvas'); still.width = 160; still.height = 100; still.id = 'still';
+  still.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none;image-rendering:pixelated';
+  wrap.insertBefore(still, c.nextSibling);
+  setInterval(() => {
+    if (!visible || document.hidden) return;
+    draw();
+    // Still: show a snapshot that updates every couple of seconds, or a moment after someone starts talking
+    const st = motionMode() === 'still';
+    still.style.display = st ? 'block' : 'none';
+    if (st && (t - snapped >= 25 || (lastSaidAt !== snapSaid && t - lastSaidAt === 3))) { still.getContext('2d').drawImage(c, 0, 0); snapped = t; snapSaid = lastSaidAt; }
+  }, 100);
   draw();
   post({ type: 'ready' });
 })();

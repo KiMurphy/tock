@@ -91,7 +91,7 @@ If a branch name contains an ID in the common letters-dash-numbers shape (for ex
 
 ## Settings
 
-Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, your wind-down and finishing times, which terminal commands count as tests or installs, which branches count as "main", and whether type errors count.
+Search "Tock" in Settings: how chatty he is (quiet, normal or chatty; chatty for your first day either way unless you pick quiet), speech bubble text size, how much moves (it follows your system's reduce-motion setting; calm keeps him working without the flicker and flash, still updates the picture every couple of seconds), Scottish or plain dialogue, build hours for each kind of job and per story point, location for weather and daylight, break length, your wind-down and finishing times, which terminal commands count as tests or installs, which branches count as "main", and whether type errors count.
 
 ### Setting it up for your team
 
@@ -131,7 +131,7 @@ Made by Ki Murphy. If I've made your day a wee bit better, you can [buy me a cof
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free API is for non-commercial use.
 
-Found a bug or got an idea? [Open an issue](https://github.com/KiMurphy/tock/issues).
+Found a bug or got an idea? Run **Tock: Report a problem** (from his menu or the Command Palette) to open an issue with the details filled in, or [open one yourself](https://github.com/KiMurphy/tock/issues).
 
 ## How it's built
 

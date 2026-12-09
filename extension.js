@@ -134,6 +134,14 @@ const cfg = () => {
 };
 const today = () => new Date().toDateString();
 // The working-day times were renamed (Wind-down time, Finishing time); anyone who set the old ones keeps them.
+// Motion: Tock's own setting if you've picked one, otherwise VS Code's Reduce Motion (on/off), otherwise the
+// system's reduce-motion preference, which the panel reads for itself ('auto').
+function motionMode() {
+  const own = cfg().get('motion', 'auto');
+  if (own && own !== 'auto') return own;
+  const vs = vscode.workspace.getConfiguration('workbench').get('reduceMotion', 'auto');
+  return vs === 'on' ? 'calm' : vs === 'off' ? 'full' : 'auto';
+}
 function hourSetting(key, oldKey) {
   const set = (conf, k) => { const i = conf.inspect ? conf.inspect(k) : null; return i && [i.globalValue, i.workspaceValue, i.workspaceFolderValue].find((v) => v !== undefined); };
   const tock = vscode.workspace.getConfiguration('tock'), old = vscode.workspace.getConfiguration('workshop');
@@ -148,9 +156,27 @@ function showTip() {
   return !(ctx.globalState.get('tock.tipSeen.kettle') && ctx.globalState.get('tock.tipSeen.clock'));
 }
 
+const recentLog = []; // the last lines of the log, for a bug report
 function log(msg) {
   const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
   out.appendLine(`[${time}] ${msg}`);
+  recentLog.push(`[${time}] ${msg}`); if (recentLog.length > 60) recentLog.shift();
+}
+
+// "Tock: Report a problem": a new GitHub issue with the versions and the recent log filled in. Nothing is sent
+// anywhere: it opens in your browser and you read it, edit it, and decide whether to post it.
+async function reportProblem() {
+  const ext = vscode.extensions.getExtension('kimurphy.tock-the-tinkerer');
+  const version = ext ? ext.packageJSON.version : '?';
+  const os = require('os');
+  const facts = [`- Tock ${version}`, `- VS Code ${vscode.version}`, `- ${os.type()} ${os.release()} (${process.arch})`, `- Motion: ${motionMode()}, chattiness: ${chattiness()}, dialogue: ${scottishVoice() ? 'Scottish' : 'plain'}`].join('\n');
+  const head = `**What happened?**\n\n\n**What did you expect?**\n\n\n**Versions**\n${facts}\n\n**Recent log** (check it before posting: it can include branch, file and ticket names)\n\n`;
+  // GitHub's new-issue links top out at about 8,000 characters: keep as much of the latest log as fits
+  const base = 'https://github.com/KiMurphy/tock/issues/new?body=';
+  let lines = recentLog.slice(-40), body;
+  do { body = head + '```\n' + lines.join('\n') + '\n```\n'; lines = lines.slice(1); } while (encodeURIComponent(body).length + base.length > 7600 && lines.length);
+  await vscode.env.openExternal(vscode.Uri.parse(base + encodeURIComponent(body)));
+  log('Opened a bug report in your browser (nothing has been posted)');
 }
 
 // ---------- persisted state ----------
@@ -208,6 +234,7 @@ function sendInit() {
   });
   lastSent = { level: -1, away: null, heat: -1 };
   const toMins = (v, d) => { const mm = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return mm ? +mm[1] * 60 + +mm[2] : d; };
+  send({ type: 'motion', mode: motionMode() });
   send({ type: 'hours', coreEnd: toMins(hourSetting('windDownTime', 'coreHoursEnd'), 960), lateAfter: toMins(hourSetting('finishingTime', 'lateAfter'), 1050) });
 }
 
@@ -265,6 +292,8 @@ class WorkshopView {
     webviewView.webview.html = html(webviewView.webview);
     webviewView.webview.onDidReceiveMessage(onMessage);
     webviewView.onDidDispose(() => { view = null; });
+    // hidden (another panel tab in front, or VS Code minimised): he stops drawing until you can see him again
+    if (webviewView.onDidChangeVisibility) webviewView.onDidChangeVisibility(() => send({ type: 'visible', on: webviewView.visible }));
   }
 }
 
@@ -438,6 +467,7 @@ async function showMenu() {
     { label: '$(location) Set your location…', description: 'weather, daylight and how he talks', run: setPlace },
     { label: '$(play) Play a test event…', run: demo },
     { label: '$(output) Show what he has noticed', description: 'Output → Tock', run: () => out.show(true) },
+    { label: '$(bug) Report a problem', description: 'Opens a GitHub issue with the details filled in', run: () => reportProblem() },
   );
   const p = await vscode.window.showQuickPick(items, { title: 'Tock' });
   if (p) p.run();
@@ -1179,6 +1209,7 @@ function activate(context) {
     vscode.commands.registerCommand('tock.break', () => { focusMs = 0; asked = false; sendEvent('breakTaken'); }),
     vscode.commands.registerCommand('tock.demo', demo),
     vscode.commands.registerCommand('tock.showLog', () => out.show(true)),
+    vscode.commands.registerCommand('tock.reportProblem', () => reportProblem()),
     vscode.commands.registerCommand('tock.removeShelved', async () => {
       const s = getState();
       const items = Object.entries(s.builds).map(([id, b]) => ({ label: b.label || id, description: `${kindName(b)} · ${Math.round(Math.min(1, b.prog / 0.8) * 100)}% built${id === s.current ? ' · on the bench' : ''}`, id }));
@@ -1200,7 +1231,7 @@ function activate(context) {
       log('Tock reset');
       sendInit();
     }),
-    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (['coreHoursEnd', 'lateAfter', 'windDownTime', 'finishingTime'].some((k) => aff(k))) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
+    vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (['coreHoursEnd', 'lateAfter', 'windDownTime', 'finishingTime'].some((k) => aff(k))) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('motion') || e.affectsConfiguration('workbench.reduceMotion')) send({ type: 'motion', mode: motionMode() }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
   );
 
   // Terminal results need VS Code's shell integration (on by default).

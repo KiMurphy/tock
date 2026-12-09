@@ -2,7 +2,7 @@
   "name": "tock-the-tinkerer",
   "displayName": "Tock the Tinkerer",
   "description": "A wind-up tinkerer who works when you do. He builds a robot for every ticket while you code.",
-  "version": "1.1.15",
+  "version": "1.2.0",
   "publisher": "kimurphy",
   "license": "MIT",
   "repository": {
@@ -89,6 +89,10 @@
       {
         "command": "tock.showLog",
         "title": "Tock: Show what he has noticed"
+      },
+      {
+        "command": "tock.reportProblem",
+        "title": "Tock: Report a problem"
       },
       {
         "command": "tock.reset",
@@ -318,6 +322,23 @@
             "Twice as often"
           ],
           "description": "How often he and the kettle chat, daydream and talk in his sleep when nothing in particular is happening. Reactions to your work (tests, commits, merges) aren't affected."
+        },
+        "tock.motion": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "full",
+            "calm",
+            "still"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "Follow your system's reduce-motion setting (and VS Code's Reduce Motion)",
+            "Everything: flickering flames, pulsing glows, steam and sparks",
+            "He still moves and works, without the flicker and flash: steady flames and glows, no rattling, fewer particles",
+            "Calm, and the picture only updates every couple of seconds or when someone speaks"
+          ],
+          "description": "How much moves in the workshop."
         },
         "tock.textSize": {
           "type": "string",
