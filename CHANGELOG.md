@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.15
+
+- New trailer GIF at the top of the README.
+
 ## 1.3.14
 
 - Fix: marking a ticket done while he was holding its robot up for a look made the robot leap out of his empty hand. He now stops looking and sends it off properly.
