@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.13
+
+- A back-and-forth with the kettle is never trampled: anything else he'd say in the middle of it waits until it's over, then comes one line at a time.
+- Errors give you a warning first. Once you've stopped typing, the robot starts to wobble and smoke; it only blows up if they're still there about a minute and a half later (and you're not mid-typing). Fix them in time and it settles.
+- In his sleep: "Zzz... robots building robots... building robots..." The kettle explains.
+
 ## 1.3.12
 
 - Days out through the year, each with something on the window sill, a word from him and the kettle (once a year), and for some a costume:

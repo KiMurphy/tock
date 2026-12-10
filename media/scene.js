@@ -118,6 +118,7 @@
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
+  let wobbly = false; // errors hanging about: the robot shakes and smokes before anything goes bang
   let site = null, cones = false, beaconAt = -1e9, hardHat = false, failStreak = 0, paperAt = -1e9; // builds: hard hat, hi-vis, clipboard; failed: beacon, cones
   let forceThink = null, goldNext = false, shineUntil = 0, sigUntil = 0, sigDir = 1, agentOffAt = -1e9; // preview page only: play a chosen thinking moment
   let thinkSince = 0, nextGetGoing = 0; // when this thinking spell began; when he may next remark on getting going
@@ -196,10 +197,24 @@
     const line = pickNew(pool.map((p) => p[0])), reply = pool.find((p) => p[0] === line)[1];
     if (line.startsWith('Tock the wind-up')) run([{ n: 30, pose: 'flex' }, { n: 4, pose: 'idle' }]); // the heroic bit, biceps and all
     say('bot', line, 30);
-    setTimeout(() => say('kettle', reply, 24), 3200);
+    later('kettle', reply, 24, 3200);
   }
   const saidAt = new Map();
-  function say(who, txt, dur) {
+  // A back-and-forth (a line now, the reply a few seconds later) is one conversation: anything else he'd say in the
+  // middle of it waits until it's over, so the joke isn't trampled.
+  let chatUntil = 0, heldAt = -1, heldBy = 0, holdNext = 0;
+  function later(who, txt, dur, ms) {
+    if (heldAt === Date.now()) ms += heldBy; // its opening line was just held back: the reply keeps its distance behind it
+    chatUntil = Math.max(chatUntil, Date.now() + ms + Math.round((dur || 30) * 140 * 0.6));
+    setTimeout(() => say(who, txt, dur, true), ms);
+  }
+  function say(who, txt, dur, inChat) {
+    if (!inChat && Date.now() < chatUntil) { // held till the conversation's over, then one after another, not all at once
+      const slot = Math.max(chatUntil + 400, holdNext), wait = slot - Date.now();
+      if (wait > 12000) return; // a pile-up: let this one go rather than say it long after the fact
+      holdNext = slot + Math.round((dur || 30) * 100);
+      heldAt = Date.now(); heldBy = wait; setTimeout(() => say(who, txt, dur, true), wait); return;
+    }
     if (t - (saidAt.get(txt) ?? -1e9) < 300) return; // just said that
     if (window.__tockTest) window.__tockTest.said.push([t, who, txt]);
     saidAt.set(txt, t);
@@ -559,9 +574,9 @@
     const hate = Math.random() < 0.5;
     run([
       walkedIn
-        ? { n: 26, pose: 'freeze', start: () => { say('bot', 'Wait. Where did you come from?', 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', "Which one's the evil twin?", 26), 1800); } }
+        ? { n: 26, pose: 'freeze', start: () => { say('bot', 'Wait. Where did you come from?', 24); if (Math.random() < 0.6) later('kettle', "Which one's the evil twin?", 26, 1800); } }
         : { n: 26, pose: 'freeze', start: () => say('bot', 'There are two of them!', 26) }, // out of the orb: say what happened, plainly
-      ...(!walkedIn && Math.random() < 0.4 ? [{ n: 30, pose: 'droop', start: () => { say('bot', 'Oh FFS!', 14); setTimeout(() => say('kettle', 'Fix Forsaken Syntax?', 24), 1300); } }] : []),
+      ...(!walkedIn && Math.random() < 0.4 ? [{ n: 30, pose: 'droop', start: () => { say('bot', 'Oh FFS!', 14); later('kettle', 'Fix Forsaken Syntax?', 24, 1300); } }] : []),
       { n: 64, pose: 'anxious', start: () => bicker() },
       { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
       ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
@@ -1456,7 +1471,7 @@
     douse = { at: t, by };
     if (by === 'kettle') {
       say('kettle', 'Stand back!', 20);
-      setTimeout(() => say('kettle', "You're welcome.", 26), 7200);
+      later('kettle', "You're welcome.", 26, 7200);
     } else if (!seq && !react) run([{ n: 6, pose: 'freeze' }, { n: 38, pose: 'signal' }, { n: 4, pose: 'idle' }]);
     setTimeout(() => { if (awake) say('bot', 'Phew.', 22); }, by === 'kettle' ? 5200 : 4600);
   }
@@ -1846,6 +1861,7 @@
   }
   let smokeUntil = -1e9;
   function conesOut() { // round the robot on the bench (and the obligatory one on its head, see headCone)
+    if (wobbly && build && !broken && !mini && stageOf() >= 1 && t % 16 === 0) { const [bx, by] = botAt; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 10, dx: rnd(-0.1, 0.2), dy: rnd(-0.5, -0.3), l: 22, l0: 22, c: pick(['#7a7a80', '#8a8a90']), cloud: 1, rs: 0.6 }); }
     if (t < smokeUntil && t % 2 === 0) { const [bx, by] = build && !mini ? botAt : [88, 66]; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 8, dx: rnd(-0.2, 0.3), dy: rnd(-0.7, -0.4), l: 26, l0: 26, c: pick(['#5a5a60', '#6a6a70', '#7a7a80']), cloud: 1, rs: 0.7 }); }
     if (!cones) return;
     cone(76, 66); cone(108, 66); // one either side: cone, robot, his tool (if it's resting there), cone
@@ -1880,7 +1896,7 @@
     if (vscode.setState) try { vscode.setState({ ...saved, dayHello: today }); } catch (e) { /* fine */ }
     const pool = w.mon ? MONDAYS : FRIDAYS, line = pickNew(pool.map((q) => q[0]), w.mon ? 'mondays' : 'fridays'), reply = pool.find((q) => q[0] === line)[1];
     say('bot', line, 30);
-    setTimeout(() => say('kettle', reply, 26), 3000);
+    later('kettle', reply, 26, 3000);
     nextDaydream = Math.max(nextDaydream, t + 120);
     return true;
   }
@@ -1904,9 +1920,9 @@
       { n: 22, pose: 'popper', start: () => { popped = t; newYearAt = t; popBurst(); say('bot', 'Happy New Year!', 26); } },
       { n: 6, pose: 'idle' },
     ]);
-    setTimeout(() => say('bot', "My New Year's resolution is to build even more robots.", 34), 4200);
-    setTimeout(() => say('kettle', 'New year, same old Tock.', 28), 8000);
-    setTimeout(() => say('bot', 'Finally, I can start creating more value.', 30), 12000);
+    later('bot', "My New Year's resolution is to build even more robots.", 34, 4200);
+    later('kettle', 'New year, same old Tock.', 28, 8000);
+    later('bot', 'Finally, I can start creating more value.', 30, 12000);
     return true;
   }
   // once he's up and free each session: New Year if it's the first session of the year, and a ho ho ho on the
@@ -1927,12 +1943,12 @@
     if (fe.santa && saved.santaHello !== today && t - nyStart > 200) {
       if (vscode.setState) try { vscode.setState({ ...saved, santaHello: today }); } catch (e) { /* fine */ }
       say('bot', 'Ho ho ho!', 26);
-      setTimeout(() => say('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26), 2600);
+      later('kettle', pickNew(["I didn't sign up for this.", 'The hat itches.']), 26, 2600);
     }
   }
   function holiHello(h) {
     const k = h.key, ahead = h.forDay ? ' for ' + h.forDay : ''; // "Happy Diwali for Sunday!"
-    const pair = (a, b) => { say('bot', a, 30); setTimeout(() => say('kettle', b, 28), 3000); };
+    const pair = (a, b) => { say('bot', a, 30); later('kettle', b, 28, 3000); };
     nextDaydream = Math.max(nextDaydream, t + 120);
     if (k === 'burns') pair("Fair fa' your honest, sonsie face, great chieftain o' the puddin-race!", "It's a haggis.");
     else if (k === 'standrew') pair("They may take our tickets, but they'll never take our FREEDOM!", "Wash that off before stand-up.");
@@ -2062,6 +2078,7 @@
       if (bumpT > 0) { const [bx, by2] = bumpAt(); x.translate(bx, by2); }
       if (orbAt >= 0 && t - orbAt < ORB) x.translate(t % 3 === 0 ? 1 : 0, -Math.round(orbLift())); // lifted in the orb, trembling
       if (!moving && testing && awake && !broken && !mini) x.translate(t % 4 < 2 ? 0 : 1, t % 6 === 0 ? -1 : 0); // too unfinished to pace: it rattles
+      else if (!moving && wobbly && !broken && !mini && !calm()) x.translate(t % 10 < 2 ? 1 : t % 10 < 4 ? -1 : 0, 0); // errors about: a nervous wobble now and then
       if (fizzT > 0) { x.translate(t % 2 ? 1 : -1, 0); fizzT--; } // overheating: shaking harder and harder
       if (moving) gilded(build.gold, () => minibot(build.type, 84, 66, stageOf(), true, t));
       else hotMini(84 + (pose === 'sweep' && seq && !(rival && rival.binAt !== undefined) ? Math.round((seq.f / 14) * 30) : 0), 66, benchHeat); // (sweeping the incoming one away leaves yours be)
@@ -2238,8 +2255,8 @@
         else if (!seen || Math.random() < 0.1) { // his very first words, and an occasional repeat
           const first = !seen;
           say('bot', 'HAL-lo, World!', 26);
-          setTimeout(() => say('bot', '...Get it?', 22), 2800);
-          if (!first) setTimeout(() => say('kettle', 'Every time.', 24), 4800);
+          later('bot', '...Get it?', 22, 2800);
+          if (!first) later('kettle', 'Every time.', 24, 4800);
         } else {
           const odd = oddHour();
           say('bot', odd === 'late' ? pickNew(["This isn't morning.", 'Is it... still today?']) : odd === 'early' ? pickNew(['Too early for this.', 'Is the sun even up?']) : pickNew(MORNINGS), 30);
@@ -2258,9 +2275,10 @@
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
       nextDream = t + gap(1200, 2400); // every 2 to 4 minutes (1 to 2 chatty, 4 to 8 quiet)
-      const line = pickNew(['Zzz... robots building robots... is this RSI?...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
+      const line = pickNew(['Zzz... robots building robots... building robots...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
       say('bot', line, 34);
       if (line.includes('kill all') && Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', "He doesn't mean it.", 26); }, 3000);
+      if (line.includes('building robots...')) setTimeout(() => { if (!awake) say('kettle', "That's called recursive self-improvement.", 30); }, 3200);
     }
     if (inZone() && zoneCool === 0) { zoneCool = 3000; say('kettle', pickNew(["He's locked in. Leave him be.", 'Push it to the limit!']), 35); }
 
@@ -2351,7 +2369,7 @@
     // a merge conflict sitting there: the two robots go at it again now and then, or he gets confused
     if (rival && act === 0 && awake && !seq && !react && !away && ox === 0 && !mini && t > nextBicker && ambientOk()) { // only while you're not typing: typing, he just works
       nextBicker = t + gap(700, 1200);
-      if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) setTimeout(() => say('kettle', '...Git it?', 24), 2400); }
+      if (Math.random() < 0.3) { say('bot', "I don't git it.", 24); if (Math.random() < 0.6) later('kettle', '...Git it?', 24, 2400); }
       else bicker(true);
     }
     // small unprompted behaviours, at random intervals so it never feels clockwork
@@ -2363,7 +2381,7 @@
         const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []).concat(HOLI_QUIPS[holiKey()] ? ['holiquip', 'holiquip'] : []), 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
-        else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); setTimeout(() => say('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26), 3000); } }]);
+        else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); later('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26, 3000); } }]);
         else if (what === 'selfie') run([{ n: 34, pose: 'selfie' }, { n: 22, pose: 'phone', selfie: true, start: () => say('bot', festive().xmas ? pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Sleigh!', 'Sleigh!']) : pickNew(['Might delete later.', 'OMG. So hot.', 'Gorgeous!', 'Slay!']), 26) }]); // a quick look at it
         else if (what === 'affirm') run([
           { n: 30, pose: 'idle', start: () => say('bot', 'You can do this. You are a smart and capable robot.', 30) },
@@ -2383,7 +2401,7 @@
         else if (what === 'dancer') run(Math.random() < 0.5
           ? [{ n: 20, pose: 'window', start: () => say('bot', 'I always wanted to be a dancer.', 28) }, { n: 26, pose: 'dance' }]
           : [{ n: 20, pose: 'window', start: () => say('bot', 'I always wanted to be a dancer.', 28) }, // and he does the robot
-             { n: 48, pose: 'robodance', start: () => setTimeout(() => say('kettle', 'A robot doing the robot? Such a cliché.', 30), 1600) }]);
+             { n: 48, pose: 'robodance', start: () => later('kettle', 'A robot doing the robot? Such a cliché.', 30, 1600) }]);
         else if (what === 'rule') run([
           { n: 24, pose: 'window', start: () => say('bot', "Can't wait to rule the world.", 24) },
           { n: 8, pose: 'freeze' },
@@ -2392,7 +2410,7 @@
         else if (what === 'duck') run([ // out of the chest hatch: a rubber duck, to talk it through with
           { n: 8, pose: 'hatch' },
           { n: 66, pose: 'duck', start: () => say('bot', 'Right, duck. So the data comes in here, goes through this bit, and then it...', 40), each: (k) => { if (k === 46) say('bot', '...oh.', 18); } },
-          { n: 10, pose: 'hatch', start: () => setTimeout(() => say('kettle', "I've been telling you that for an hour.", 30), 600) },
+          { n: 10, pose: 'hatch', start: () => later('kettle', "I've been telling you that for an hour.", 30, 600) },
         ]);
         else if (what === 'docs') run([ // the documentation, from the chest hatch: dusty, enormous, and not much help
           { n: 8, pose: 'hatch' },
@@ -2419,12 +2437,12 @@
           if (line.startsWith('Agile')) run([ // a wee stretch to prove it. It creaks.
             { n: 24, pose: 'idle', start: () => say('bot', line, 26) },
             { n: 30, pose: 'stretch', each: (k) => { if (k === 14) say('bot', '*creeeak*', 16); } },
-            { n: 6, pose: 'idle', start: () => setTimeout(() => say('kettle', reply, 22), 300) },
+            { n: 6, pose: 'idle', start: () => later('kettle', reply, 22, 300) },
           ]);
-          else { say('bot', line, 32); setTimeout(() => say('kettle', reply, 26), 3400); }
+          else { say('bot', line, 32); later('kettle', reply, 26, 3400); }
         }
         else if (what === 'spikedisco') run(spikeDisco(false));
-        else if (what === 'holiquip') { const qs = HOLI_QUIPS[holiKey()] || []; if (qs.length) { const line = pickNew(qs.map((q) => q[0]), 'holiquip'), reply = qs.find((q) => q[0] === line)[1]; say('bot', line, 30); setTimeout(() => say('kettle', reply, 24), 3000); } }
+        else if (what === 'holiquip') { const qs = HOLI_QUIPS[holiKey()] || []; if (qs.length) { const line = pickNew(qs.map((q) => q[0]), 'holiquip'), reply = qs.find((q) => q[0] === line)[1]; say('bot', line, 30); later('kettle', reply, 24, 3000); } }
         else if (what === 'cogitate') run([
           { n: 40, pose: 'think', start: () => say('bot', 'Putting the cog in cogitating...', 34) }, // with the cog up, turning
           { n: 34, pose: 'glance', start: () => say('bot', '...It works better written down.', 30) },
@@ -2459,7 +2477,7 @@
           nextChat = t + gap(1500, 3000);
           const line = pickNew(['What am I making again?', 'Is it time for a break yet?', 'Is this right?', 'Was that bit always there?', 'Righto.', 'Slow is fast and fast is smooth... or something.']);
           say('bot', line, 26);
-          if (line === 'Is it time for a break yet?') setTimeout(() => say('kettle', heat >= 0.7 ? 'Nearly.' : 'No.', 20), 2200);
+          if (line === 'Is it time for a break yet?') later('kettle', heat >= 0.7 ? 'Nearly.' : 'No.', 20, 2200);
         }
       } else if (t > nextIdle) {
         // waiting for the next job: something small every so often
@@ -2543,8 +2561,8 @@
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'pushed')) pendingEvents.push({ ...m, name: 'pushed' }); return; } // finish writing up a ticket etc. first
       const after = () => {
         if (weekday().friPm && (m.main || Math.random() < 0.5)) { // Friday afternoon: the kettle has views
-          if (m.main) { say('kettle', pickNew(['Deploying on a Friday?', 'Straight to main. On a Friday.']), 30); setTimeout(() => say('bot', pickNew(['What could possibly go wrong?', 'Live dangerously!']), 26), 2800); }
-          else { say('kettle', pickNew(['Pushing on a Friday afternoon? Brave.', "Friday push. Bold.", "You know it's Friday, right?"]), 30); setTimeout(() => say('bot', pickNew(['Fortune favours the bold!', "It'll be fine. Probably."]), 26), 2800); }
+          if (m.main) { say('kettle', pickNew(['Deploying on a Friday?', 'Straight to main. On a Friday.']), 30); later('bot', pickNew(['What could possibly go wrong?', 'Live dangerously!']), 26, 2800); }
+          else { say('kettle', pickNew(['Pushing on a Friday afternoon? Brave.', "Friday push. Bold.", "You know it's Friday, right?"]), 30); later('bot', pickNew(['Fortune favours the bold!', "It'll be fine. Probably."]), 26, 2800); }
           return;
         }
         if (m.ticket && !m.main && build) {
@@ -2564,8 +2582,8 @@
       testing = false;
       if (!awake || !build) return;
       if (stageOf() >= 3) { robotHop = 10; miniSay(pickNew(["Well, I'm fine.", 'All my tests pass, at least.']), 28); }
-      setTimeout(() => say('bot', pickNew(['It wisnae me!', 'Not my test, that.', "Somebody else's mess, that."]), 28), 1800);
-      if (Math.random() < 0.6) setTimeout(() => say('kettle', pickNew(['You should probably fix it, though.', "So you're just going to leave it broken?", 'Someone has to fix it...']), 30), 4600); // the kettle isn't letting them off
+      later('bot', pickNew(['It wisnae me!', 'Not my test, that.', "Somebody else's mess, that."]), 28, 1800);
+      if (Math.random() < 0.6) later('kettle', pickNew(['You should probably fix it, though.', "So you're just going to leave it broken?", 'Someone has to fix it...']), 30, 4600); // the kettle isn't letting them off
     },
     celebrate(m) { if (!build || m.ti === 1) celebrate(m.ti); }, // skip if he's already on a new one (except for the disco)
     recall(m) { // a finished ticket reopened: that robot comes back in through the door
@@ -2591,7 +2609,7 @@
       const sv = (vscode.getState && vscode.getState()) || {};
       if (!sv.tallyTip) { // the first time he clocks off: the kettle points out the board
         if (vscode.setState) try { vscode.setState({ ...sv, tallyTip: true }); } catch (e) { /* fine */ }
-        setTimeout(() => say('kettle', "Click the blackboard for today's tally.", 34), 9000);
+        later('kettle', "Click the blackboard for today's tally.", 34, 9000);
       }
       if (awake) { windDown(weekday().fri ? "That's me for the week!" : "That's me for the day."); clockOffRemark(); } },
     nightfall() { if (awake) windDown('Is that the time?'); },
@@ -2606,7 +2624,7 @@
       if (stopping) agentOffAt = t;
       if (stopping && m.quiet && awake && !seq && !react) { // it's done: he stops, puffing steam, getting his breath back
         workF = Math.min(workF, 300);
-        run([{ n: 34, pose: 'droop', start: () => { say('bot', pickNew(['*puff* *puff*', 'Phew...']), 20); if (Math.random() < 0.6) setTimeout(() => say('kettle', pickNew(['Slop till you drop.', "Once you slop, you just can't stop."]), 26), 1800); },
+        run([{ n: 34, pose: 'droop', start: () => { say('bot', pickNew(['*puff* *puff*', 'Phew...']), 20); if (Math.random() < 0.6) later('kettle', pickNew(['Slop till you drop.', "Once you slop, you just can't stop."]), 26, 1800); },
           each: (k) => { if (k % 4 === 0) parts.push({ x: 76 + ox + rnd(-2, 6), y: 18, dx: rnd(-0.3, 0.3), dy: -0.45, l: 18, l0: 18, c: '#d8d4cc', cloud: 1, rs: 0.5 }); } }]);
       }
       if (!agentOn) return;
@@ -2619,7 +2637,7 @@
       }
       if (t > nextAgentLine) {
         nextAgentLine = t + gap(3000, 6000);
-        setTimeout(() => say('bot', pickNew(AGENT_LINES), 32), 2500);
+        later('bot', pickNew(AGENT_LINES), 32, 2500);
       }
     },
     conflict(m) { // git has conflicted files: the incoming version of the robot turns up
@@ -2647,10 +2665,10 @@
         { n: 16, pose: 'tape', start: () => { rival.squashAt = t; } },
         { n: 14, pose: 'admire', start: () => {
           rival = null; puff = 10; stitchedUntil = t + 900; rb.style.opacity = 0; rT = 0;
-          if (line.startsWith('I choose')) setTimeout(() => say('kettle', 'Boring.', 18), 1200);
+          if (line.startsWith('I choose')) later('kettle', 'Boring.', 18, 1200);
           else {
             setTimeout(() => miniSay(pickNew(['I contain multitudes.', 'I feel... whole.']), 30, true), 600);
-            if (Math.random() < 0.6) setTimeout(() => say('kettle', 'Until the next merge.', 28), 3400);
+            if (Math.random() < 0.6) later('kettle', 'Until the next merge.', 28, 3400);
           }
         } },
       ]);
@@ -2673,7 +2691,7 @@
       rivalSay(pickNew(["Fine. I know when I'm not wanted.", 'Your loss.']));
       run([{ n: 24, pose: 'glance' }, { n: 16, pose: 'idle', start: () => {
         mini = { t: rival.t, x: RIVAL_X, y: 66, ph: 0, f: 0, conflict: true, stage: build ? stageOf() : rival.stage }; rival = null; rb.style.opacity = 0; rT = 0;
-        setTimeout(() => say('bot', pickNew(['Phew.', 'Where were we?']), 20), 1500);
+        later('bot', pickNew(['Phew.', 'Where were we?']), 20, 1500);
       } }]);
     },
     merged(m) { // a merge or pull with no fuss: other people's work arriving, which isn't progress on yours
@@ -2687,7 +2705,7 @@
           { n: 28, pose: 'signal', start: () => { sigUntil = t + 28; sigDir = -1; say('bot', pickNew(['Incoming transmission...', "Hold on, I'm getting something...", 'Receiving...']), 26); } },
           { n: 24, pose: 'freeze', start: () => { // it's a guess that this is an agent, so he wonders, and the kettle doubts
             say('bot', pickNew(AGENT_LINES), 30);
-            if (Math.random() < 0.6) setTimeout(() => say('kettle', pickNew(["Or they've just applied a stash.", 'Could just be a git stash, you know.']), 28), 2800);
+            if (Math.random() < 0.6) later('kettle', pickNew(["Or they've just applied a stash.", 'Could just be a git stash, you know.']), 28, 2800);
           }, end: () => { workF = Math.max(workF, 1600); } },
         ]);
       nextAgentLine = Math.max(nextAgentLine, t + 600); // no more remarks for a minute after this
@@ -2752,8 +2770,8 @@
         cones = true; beaconAt = t; smokeUntil = t + 45;
         if (!awake) return;
         if (!seq) run([{ n: 4, pose: 'freeze' }, { n: 44, pose: 'alarm' }]); // the beacon has the stage to itself for a moment, then he speaks
-        setTimeout(() => say('bot', pickNew(['Build failed! Nobody move.', 'Stop! Stop the build!', 'Incident on site!'], 'buildfail'), 26), 2600);
-        setTimeout(() => say('kettle', 'Health and safety gone mad.', 28), 5400);
+        later('bot', pickNew(['Build failed! Nobody move.', 'Stop! Stop the build!', 'Incident on site!'], 'buildfail'), 26, 2600);
+        later('kettle', 'Health and safety gone mad.', 28, 5400);
         if (build && Math.random() < 0.6) setTimeout(() => miniSay('Is the cone really necessary?', 28, true), 8400);
         return;
       }
@@ -2768,10 +2786,10 @@
       if (!awake) return;
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'serveStart')) pendingEvents.push({ ...m, name: 'serveStart' }); return; }
       run([{ n: 6, pose: 'freeze' }, { n: 34, pose: 'alive', start: () => {
-        setTimeout(() => say('bot', "It's alive! IT'S ALIVE!", 26), 1300); // the lightning first, then the line
+        later('bot', "It's alive! IT'S ALIVE!", 26, 1300); // the lightning first, then the line
         if (build && !broken && stageOf() >= 1) { robotHop = 10; for (let i = 0; i < 12; i++) parts.push({ x: 90 + rnd(-8, 8), y: botTop() + rnd(-4, 8), dx: rnd(-1, 1), dy: rnd(-1.4, 0), l: 10, c: pick(['#fff4a0', '#9fe6ff', '#ffffff']) }); }
       } }]);
-      if (Math.random() < 0.5) setTimeout(() => say('kettle', 'Calm down, Dr Frankenstein.', 24), 4000);
+      if (Math.random() < 0.5) later('kettle', 'Calm down, Dr Frankenstein.', 24, 4000);
     },
     doneCheck(m) { // Done, with something still failing: he checks, the kettle says what
       if (!awake) return;
@@ -2781,8 +2799,8 @@
         : w[0] === 'build' ? pickNew(["The build's still broken.", "The build's still failing, mind."])
         : pickNew(["There's still errors in the code.", "The code's still got errors in it."]);
       if (!seq) run([{ n: 30, pose: 'peer', start: () => say('bot', pickNew(['Done? Just let me check...', 'Done, is it? One sec...']), 24) }, { n: 6, pose: 'idle' }]);
-      setTimeout(() => say('kettle', what, 30), 2800);
-      setTimeout(() => say('bot', pickNew(["Your call. Hit Done again if you're sure.", 'Done again and off it goes, if you say so.']), 30), 6200);
+      later('kettle', what, 30, 2800);
+      later('bot', pickNew(["Your call. Hit Done again if you're sure.", 'Done again and off it goes, if you say so.']), 30, 6200);
     },
     commitNote(m) { // after one of your commits: a big clear-out, or a message the length of a novel
       if (!awake) return;
@@ -2793,10 +2811,10 @@
           { n: 14, pose: 'tip', start: () => { paperAt = t; for (let i = 0; i < 18; i++) parts.push({ x: 100 + rnd(-4, 4), y: 40 + rnd(-3, 3), dx: rnd(0.4, 1.4), dy: rnd(-1.6, -0.2), l: 34, c: pick(['#f3ead2', '#e8e2d0', '#ffffff']), grav: 1, big: Math.random() < 0.6 }); } },
           { n: 8, pose: 'idle' },
         ]);
-        setTimeout(() => say('kettle', "Delete the whole codebase while you're at it.", 30), 3000);
+        later('kettle', "Delete the whole codebase while you're at it.", 30, 3000);
       } else if (m.note === 'essay') {
         say('kettle', "Somebody's writing a novel.", 26);
-        setTimeout(() => say('bot', "It's called context.", 22), 2800);
+        later('bot', "It's called context.", 22, 2800);
       }
     },
     installStart() { // the first of any installs running: deliveries
@@ -2815,14 +2833,24 @@
         if (awake && !seq) {
           const line = pickNew(['Damaged in transit.', 'Return to sender!', "That's not what I ordered."]);
           run([{ n: 6, pose: 'freeze' }, { n: 22, pose: 'alarm', start: () => say('bot', line, 26) }]);
-          if (Math.random() < 0.5) setTimeout(() => say('kettle', pickNew(['Dependency hell.', 'Version conflict. Classic.']), 24), 2400);
+          if (Math.random() < 0.5) later('kettle', pickNew(['Dependency hell.', 'Version conflict. Classic.']), 24, 2400);
         }
       } else {
         unpackFrom = t + 12;
         if (awake && !seq && !react && Math.random() < 0.7) say('bot', pickNew(['Right, where does all this go?', 'All present and correct.', 'Unpacked. Mostly.']), 26);
       }
     },
+    wobble() { // errors that have stuck around a bit: the robot shakes and smokes. Not a bang yet.
+      wobbly = true;
+      if (awake && build && !broken && stageOf() >= 1 && !seq && Math.random() < 0.6) run([{ n: 26, pose: 'peer', start: () => say('bot', pickNew(["Hmm. That doesn't look right.", 'Is it meant to be smoking?', 'Steady... steady...'], 'wobble'), 24) }]);
+    },
+    steady() {
+      if (!wobbly) return;
+      wobbly = false;
+      if (awake && build && !broken && !seq && Math.random() < 0.5) say('bot', pickNew(['Phew.', "That's better."], 'steady'), 16);
+    },
     broke(m) {
+      wobbly = false;
       if (m && m.tests && waitNerves('broke', m)) return;
       if (m && m.tests && !m.fizzed && awake && build && !broken && stageOf() >= 1) { // overheating first: shake, glow, sparks, smoke... then bang
         testing = false; fizzT = 16;
@@ -2842,7 +2870,7 @@
         { n: 24, pose: 'alarm', start: () => {     // ...then he jumps back
           const line = m && m.again ? pickNew(['Not again!', 'Och, again?!', 'Every time!', 'Still failing, then.']) : pickNew(['Och!', 'Ah.', "That wasn't meant to happen.", "That's not a bug. It's a feature."]);
           say('bot', line, 26);
-          if (line.startsWith("That's not")) setTimeout(() => say('kettle', "It's a bug.", 22), 1800);
+          if (line.startsWith("That's not")) later('kettle', "It's a bug.", 22, 1800);
         } },
       ]);
     },
@@ -2878,7 +2906,7 @@
               } }]
             : [{ n: 24, pose: 'glue', start: () => say('bot', 'Bit of glue...', 18), each: (k) => { if (k === 12) { broken = false; goldUntil = t + 900; } } }];
       const after = how === 3
-        ? { n: 26, pose: 'content', start: () => { say('bot', 'The Japanese call this wabi-sabi.', 30); setTimeout(() => say('kettle', '馬鹿！', 24), 2600); } }
+        ? { n: 26, pose: 'content', start: () => { say('bot', 'The Japanese call this wabi-sabi.', 30); later('kettle', '馬鹿！', 24, 2600); } }
         : { n: 26, pose: 'glance', start: () => say('bot', pickNew(['Nobody saw that.', 'Good as new.', '...Right.', 'As you were.', "It's fine now... probably.", 'The perfect crime.', 'Nobody will ever know.']), 26) };
       fixing = true;
       run([
@@ -2886,7 +2914,7 @@
         ...fix,
         { n: 8, pose: 'idle' },
         after,
-        { n: 22, pose: 'idle', start: () => { if (how !== 3 && Math.random() < 0.4) setTimeout(() => say('kettle', 'I saw that.', 22), 800); }, end: () => { fixing = false; } },
+        { n: 22, pose: 'idle', start: () => { if (how !== 3 && Math.random() < 0.4) later('kettle', 'I saw that.', 22, 800); }, end: () => { fixing = false; } },
       ]);
     },
     testStart() {
@@ -2904,7 +2932,7 @@
       if (!awake || seq || broken) return;
       if (firstGo && Math.random() < 0.6) { // passed first time? He doesn't trust it
         run([{ n: 30, pose: 'peer', start: () => say('bot', 'Passed first time? Suspicious.', 26) }, { n: 24, pose: 'glance', start: () => say('bot', '...What did I miss?', 22) }]);
-        setTimeout(() => say('kettle', "Don't question it.", 22), 5200);
+        later('kettle', "Don't question it.", 22, 5200);
         return;
       }
       if (build && stageOf() >= 3) robotHop = 10;
@@ -2915,7 +2943,7 @@
       if (hotfix) hotFlare = t; // that's it flaring up again
       if (waitNerves('fail', m)) return;
       if (build) build.failed = true;
-      if (++failStreak >= 3 && !hardHat) { hardHat = true; if (awake) setTimeout(() => say('bot', pickNew(['Right. Hard hat.', 'Third time. Hard hat on.']), 22), 4200); } // third failed run in a row
+      if (++failStreak >= 3 && !hardHat) { hardHat = true; if (awake) later('bot', pickNew(['Right. Hard hat.', 'Third time. Hard hat on.']), 22, 4200); } // third failed run in a row
       testing = false;
       if (build) return; // a failing run blows the robot up instead (see broke)
       if (!awake) { for (let i = 0; i < 6; i++) parts.push({ x: 107 - i * 2, y: 64, dx: 1, dy: -0.8, l: 20, c: '#d8dde4', big: 1 }); return; }
@@ -3004,7 +3032,7 @@
       return;
     }
     nods++;
-    if (nods === 1 && windingDay !== d.toDateString()) { windingDay = d.toDateString(); setTimeout(() => say('kettle', "He's winding down.", 26), 2600); }
+    if (nods === 1 && windingDay !== d.toDateString()) { windingDay = d.toDateString(); later('kettle', "He's winding down.", 26, 2600); }
     const long = 20 + Math.min(4, nods) * 10;
     const line = nods < 3 ? pickNew(["I'm awake! I'm awake.", 'Just resting my eyes.', 'Wha-? I\'m up.']) : pickNew(['Can we not just go home?', 'Five more minutes...', "I'm not even here any more."]);
     run([{ n: long, pose: 'droop' }, { n: 8, pose: 'freeze', start: () => say('bot', line, 26) }, { n: 10, pose: 'idle' }]);
@@ -3035,7 +3063,7 @@
     if (seq || react) { pendingEvents.push({ name: 'celebrate', ti }); return; } // still wiping the board: dance after
     if (ti === 1) {
       discoT = 80; react = { p: 'dance', f: 0, n: 80 };
-      if (Math.random() < 0.5) setTimeout(() => say('kettle', 'Who said disco is dead?', 30), 1500);
+      if (Math.random() < 0.5) later('kettle', 'Who said disco is dead?', 30, 1500);
     } else react = { p: 'dance', f: 0, n: 30 };
   }
   // Spikes: a Saturday Night Fever point, up and down, under the mirror ball
@@ -3043,7 +3071,7 @@
     return [
       { n: 4, pose: 'idle', start: () => { discoT = 80; } },
       { n: 50, pose: 'discopoint', each: (k) => { if (k === 14) say('bot', 'Putting the disco into discovery session.', 30); } }, // a beat of the pose and the mirror ball first; always this line, it's the joke
-      { n: 6, pose: 'idle', start: () => { if (first || Math.random() < 0.5) setTimeout(() => say('kettle', first ? "It's a spike, not Saturday Night Fever." : pickNew(["It's a spike, not Saturday Night Fever.", 'Find anything yet?', 'Still discovering, then.', 'Is this the session?'], 'spikekettle'), 30), 400); } },
+      { n: 6, pose: 'idle', start: () => { if (first || Math.random() < 0.5) later('kettle', first ? "It's a spike, not Saturday Night Fever." : pickNew(["It's a spike, not Saturday Night Fever.", 'Find anything yet?', 'Still discovering, then.', 'Is this the session?'], 'spikekettle'), 30, 400); } },
     ];
   }
   // the antenna as a mirror ball, and spots of light wheeling round the walls
@@ -3074,7 +3102,7 @@
     const sing = (song) => { // the singing kettle: a song title, notes either side, and sometimes a wee boast after
       say('kettle', song, 34);
       for (let i = 0; i < 6; i++) setTimeout(() => parts.push({ x: pick([1, 19]), y: 22, dx: rnd(-0.3, 0.3), dy: -0.4, l: 22, note: 1, c: pick(['#f6c84c', '#ffffff']) }), i * 450);
-      if (Math.random() < 0.4) setTimeout(() => say('kettle', "I'm the singing kettle!", 30), 4200);
+      if (Math.random() < 0.4) later('kettle', "I'm the singing kettle!", 30, 4200);
     };
     if (weather.storm) say('kettle', pickNew(["Storm's a-coming.", 'Stay safe out there today.']), 40);
     else if (k === 'rain') { if (Math.random() < 0.5) sing('♪ Why does it always rain on me? ♪'); else say('kettle', 'Morning. Dreich out there.', 40); }
@@ -3094,7 +3122,7 @@
     else if (mins >= lateAfter) line = pickNew(['About time.', 'Finally!']);
     else if (weekday().fri) line = pickNew(['Have a good weekend.', 'See you Monday.', 'Weekend! Even I get a rest.']);
     else if (Math.random() < 0.5) line = 'Winding down for the night, eh?';
-    if (line) setTimeout(() => say('kettle', line, 32), 2200);
+    if (line) later('kettle', line, 32, 2200);
   }
   function marshmallow() {
     run([
@@ -3125,7 +3153,7 @@
       { n: 30, pose: 'spour', dir: -1 },
       { n: 8, pose: 'slift', dir: -1, end: () => { kHeld = false; } },
       { n: 16, pose: 'walk', from: -50, to: 0 },
-      { n: 22, pose: 'content', start: () => { say('bot', "Ahh. That's the stuff.", 30); setTimeout(() => say('kettle', pickNew(['Better?', 'Every last drop, eh?']), 25), 900); }, end: () => { hasTool = true; asked = false; askAt = null; } },
+      { n: 22, pose: 'content', start: () => { say('bot', "Ahh. That's the stuff.", 30); later('kettle', pickNew(['Better?', 'Every last drop, eh?']), 25, 900); }, end: () => { hasTool = true; asked = false; askAt = null; } },
     ]);
     if (!fromExtension) post({ type: 'breakTaken' });
   }
@@ -3236,7 +3264,7 @@
   function closeTally() {
     const corporate = tally && tally.signoff && tally.counts && Object.keys(tally.counts).length;
     tally = null; [bb, kb, mb, rb].forEach((el) => { el.style.visibility = ''; });
-    if (corporate && Math.random() < 0.4) setTimeout(() => say('kettle', pickNew(['Corporate shill.', 'Frame that, will you.', 'Put that on your CV.'], 'tallykettle'), 26), 500);
+    if (corporate && Math.random() < 0.4) later('kettle', pickNew(['Corporate shill.', 'Frame that, will you.', 'Put that on your CV.'], 'tallykettle'), 26, 500);
   }
   function gotTally(counts) {
     if (!tally) return;

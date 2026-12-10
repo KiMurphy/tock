@@ -597,9 +597,11 @@ function errorsThatCount() {
   return n;
 }
 
-// Errors in the files you've touched, once you've stopped typing for a bit
-// (so half-typed lines don't count), or a failing test run, and the robot
-// on the bench blows up. When they're all gone, it's quietly put back together.
+// Errors in the files you've touched: once you've stopped typing for a bit (so half-typed lines don't count) the
+// robot on the bench starts to wobble and smoke, so you can see something's up. If they're still there a while
+// later, and you're not mid-typing, it blows up. When they're all gone, it settles, or is put back together.
+const WOBBLE_MS = 90000;
+let wobbly = false, wobbleSince = 0;
 function checkBroken() {
   if (conflictOpen) return; // conflict markers aren't your mistakes
   try { checkBrokenNow(); } catch (err) { log('Could not check for errors: ' + err.message); }
@@ -608,8 +610,11 @@ function checkBrokenNow() {
   const now = Date.now();
   const errs = errorsThatCount();
   const settled = now - lastEditAt > 15000;
-  const nowBroken = broken ? errs > 0 : errs > 0 && settled;
+  if (!broken && errs === 0 && wobbly) { wobbly = false; log('Errors gone before anything went bang: the robot settles'); sendEvent('steady'); return; }
+  if (!broken && errs > 0 && settled && !wobbly) { wobbly = true; wobbleSince = now; log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot starts to wobble`); sendEvent('wobble'); return; }
+  const nowBroken = broken ? errs > 0 : wobbly && errs > 0 && settled && now - wobbleSince > WOBBLE_MS;
   if (nowBroken === broken) return;
+  if (nowBroken) wobbly = false;
   broken = nowBroken;
   if (broken) log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot on the bench blows up`);
   else log('All clear again: the robot is quietly put back together');
