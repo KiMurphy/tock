@@ -2,6 +2,7 @@
 
 ## 1.3.14
 
+- Fix: marking a ticket done while he was holding its robot up for a look made the robot leap out of his empty hand. He now stops looking and sends it off properly.
 - He and the kettle talk one at a time: a reply waits until the other's bubble has gone (cut short once it's been up long enough to read), so bubbles never jump about to make room.
 - Since 1.3.13: the Halloween pumpkin pail, rockets in the crate on Bonfire Night, and a couple of new things he says in his sleep.
 

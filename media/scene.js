@@ -3021,6 +3021,9 @@
       if (pendingTake && m.fromBench !== false) { settle(); seq = null; }
       if (mini) { outside.push({ t: m.robot, x: WX + WW - 6, v: -0.3, hop: 0 }); if (m.fromBench !== false) { build = null; } return; }
       const fromBench = !!build && m.fromBench !== false;
+      // holding it up for a look when it's marked done: he stops looking and sends it off properly,
+      // rather than it leaping out of his empty hand
+      if (fromBench && seq && seq.steps[seq.i] && seq.steps[seq.i].pose === 'inspect') { seq = null; react = null; }
       crate = m.crate || crate;
       if (fromBench) {
         const label = build.label, gold = build.gold;
