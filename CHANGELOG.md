@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.14
+
+- Since 1.3.13: the Halloween pumpkin pail, rockets in the crate on Bonfire Night, and a couple of new things he says in his sleep.
+
 ## 1.3.13
 
 - A back-and-forth with the kettle is never trampled: anything else he'd say in the middle of it waits until it's over, then comes one line at a time.
