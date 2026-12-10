@@ -8,7 +8,7 @@ Tock lives in a wee pixel-art workshop in your VS Code panel. Start a ticket and
 
 He doesn't score you, track you or tell you to be more productive. He's company.
 
-![Tock winds up, chalks up a ticket and builds its robot; the app starts ("It's alive!"); a commit with errors in goes bang and he glues it back together; then the finished robot walks out the door](https://raw.githubusercontent.com/KiMurphy/tock/main/images/highlights.gif)
+![The trailer: Tock winds up ("HAL-lo, World!"); builds robots while you code ("I'm knackered."); celebrates every launch ("It's alive!"); industry-leading quality control ("Job's a good 'un.", then bang); so much value added (the robot walks out the door); 100% hand-crafted ("No AI was used in the making of this." / "Emmmm.....")](https://raw.githubusercontent.com/KiMurphy/tock/main/images/trailer.gif)
 
 ## Why have a robot in your panel?
 
