@@ -98,6 +98,7 @@
   // When he and the kettle would talk over each other and there's no room side by side, the second one waits
   // until the first has finished, then says it. Whoever is already talking keeps their spot, so no bubble jumps.
   const heldLine = { bot: null, kettle: null }, quietSince = { bot: 0, kettle: 0 };
+  let bShown = -1e9, kShown = -1e9; // when each bubble went up
   let newcomer = null; // whose bubble came up second, while both are up: that one gives way
   let askAt = null; // when the kettle started offering (its fuss goes by how long it's been ignored)
   // 1 offering, 2 boiling and rattling, 3 whistling, 4 sulking; then after a while it starts again
@@ -232,19 +233,18 @@
       heldAt = Date.now(); heldBy = wait; setTimeout(() => say(who, txt, dur, true), wait); return;
     }
     if (t - (saidAt.get(txt) ?? -1e9) < 300) return; // just said that
-    if (window.__tockTest) window.__tockTest.said.push([t, who, txt]);
-    saidAt.set(txt, t);
     const el = who === 'bot' ? bb : kb, other = who === 'bot' ? kb : bb;
     if (on(other)) {
-      // try it where it would go; if it can't sit beside the other bubble, hold the line for later
-      const was = [el.style.opacity, Array.from(el.childNodes)];
-      el.textContent = loc(txt).replace(/~~/g, ''); el.style.opacity = 1; newcomer = who;
-      if (placeBubbles(true)) {
-        el.textContent = ''; was[1].forEach((n) => el.appendChild(n)); el.style.opacity = was[0];
-        if (el.style.opacity !== '1') newcomer = null;
-        heldLine[who] = [txt, dur, t]; placeBubbles(); return;
-      }
-    } else newcomer = null;
+      // one of them talking at a time: hold this line till the other's bubble has gone, so neither jumps about.
+      // The other one's cut short if need be, once it's been up long enough to read.
+      heldLine[who] = [txt, dur, t];
+      const shown = t - (who === 'bot' ? kShown : bShown), keep = Math.max(4, 24 - shown);
+      if (who === 'bot') kT = Math.min(kT, keep); else bT = Math.min(bT, keep);
+      return;
+    }
+    if (window.__tockTest) window.__tockTest.said.push([t, who, txt]);
+    saidAt.set(txt, t);
+    newcomer = null;
     heldLine[who] = null;
     // ~~word~~ is drawn struck through (his "Tock... I mean talk" slip); everything else stays plain text
     el.textContent = '';
@@ -255,7 +255,7 @@
     });
     el.style.opacity = 1;
     const d = Math.round((dur || 30) * 1.4); // long enough to notice
-    if (who === 'bot') bT = d; else kT = d;
+    if (who === 'bot') { bT = d; bShown = t; } else { kT = d; kShown = t; }
     placeBubbles();
   }
   // Put a bubble with its bottom at (px, py) in scene pixels, centred or left-aligned,
@@ -312,7 +312,7 @@
       if (on(other)) quietSince[who] = t;
       const h = heldLine[who];
       if (h && t - h[2] > 150) heldLine[who] = null;
-      else if (h && t - quietSince[who] >= 5) say(who, h[0], h[1]);
+      else if (h && t - quietSince[who] >= 3) say(who, h[0], h[1], true);
     }
     if (rT > 0) {
       rb.style.fontSize = bb.style.fontSize;
@@ -1147,6 +1147,7 @@
     if (pose === 'book' || pose === 'bookopen' || pose === 'armful') { lx = 0; ly = 2; }
     if (pose === 'clipboard') { const up = f % 40 >= 6; lx = up ? 1 : -1; ly = up ? 1 : 2; } // at the robot, then down at the list
     if (pose === 'tip') { lx = 2; ly = 1; }
+    if (pose === 'shifty') { lx = f % 12 < 6 ? -2 : 2; ly = 0; } // eyes darting side to side
     if (pose === 'discopoint') { const up = Math.floor(f / 11) % 2 === 0; lx = up ? 2 : -1; ly = up ? -1 : 2; }
     if (pose === 'yawn') { R(72, 29, 4, 1, K); R(84, 29, 4, 1, K); R(76, 31, 8, 6, K); R(77, 32, 6, 4, '#5a2a2a'); }
     else if (pose === 'stretch' || pose === 'oil' || pose === 'oilR' || pose === 'oilswap' || pose === 'wipe') { [[72, 28], [73, 27], [74, 27], [75, 28], [84, 28], [85, 27], [86, 27], [87, 28]].forEach(([a, b]) => R(a, b, 1, 1, K)); R(77, 33, 6, 1, K); }
@@ -3389,7 +3390,7 @@
   const TEXT_SIZES = { small: [2.6, 9, 14], medium: [3.2, 11, 17], large: [3.8, 13, 20] };
   let textSize = 'medium';
   // For the test suite only (test/chaos.py sets window.__tockTest before loading): a read-only look at his state.
-  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); window.__tockTest.douse = (by) => startDouse(by); window.__tockTest.fest = () => ({ fe: festive(), dk, calm: calm(), bursts: bursts.length }); } // jump the kettle's fuss on (tests only)
+  if (window.__tockTest) { window.__tockTest.kettleAt = (f) => { asked = true; askAt = t - f; }; window.__tockTest.kettle = () => ({ t, askAt, asked, stage: kettleStage() }); window.__tockTest.pose = (p, n) => run([{ n: n || 40, pose: p }]); window.__tockTest.say = (who, txt, dur) => say(who, txt, dur); window.__tockTest.douse = (by) => startDouse(by); window.__tockTest.fest = () => ({ fe: festive(), dk, calm: calm(), bursts: bursts.length }); } // jump the kettle's fuss on (tests only)
   if (window.__tockTest) window.__tockTest.peek = () => ({ t, awake, pose, seq: seq ? seq.id : 0, react: !!react, rival: rival ? { t: rival.t, stage: rival.stage } : null, stage: stageOf(), type: build ? build.type : null, orb: orbAt >= 0 && t - orbAt < ORB, build: !!build, pendingTake: !!pendingTake, mini: !!mini, ox, queued: pendingEvents.length });
   function fit() {
     // Size to whatever holds the scene: the whole panel in VS Code, a box on the preview page.
