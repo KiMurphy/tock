@@ -119,6 +119,12 @@
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
   let wobbly = false, sparking = false, wobbleAt = -1e9, sparkSaid = false; // errors hanging about: the robot shakes and smokes, then sparks, before anything goes bang
+  function trickOrTreat() { // swapping between branches on Halloween: a knock at the door, more or less
+    if (!holiHas('halloween') || t - lastTrick < 600) return;
+    lastTrick = t;
+    later('bot', 'Trick or treat?', 22, 3200); later('kettle', pickNew(['Trick.', 'Treat. Just this once.'], 'trickortreat'), 22, 5800);
+  }
+  let lastTrick = -1e9;
   function crashLines() { // the app's fallen over while running
     const line = pickNew(['It worked on my machine!', 'Och! It fell over!', "That wasn't in the plan."], 'crash');
     say('bot', line, 26);
@@ -2063,6 +2069,15 @@
     siteTick();
     // crate of shelved tickets, in the corner by the furnace
     const inCrate = benchTaken() && build ? [build.type].concat(crate) : crate; // yours waits in here while main has the bench
+    if (holiHas('bonfire')) { // Bonfire Night: rockets sticking out of the crate, in among the robots
+      [[16, '#d8432f', 12], [26, '#3a7ad8', 15], [33, '#f6c84c', 11]].forEach(([rx, col, h]) => {
+        const top = 84 - h;
+        R(rx + 1, top + 7, 1, h - 5, '#8a6a42'); // the stick
+        R(rx, top - 1, 2, 1, K); R(rx - 1, top, 4, 1, K); R(rx, top, 2, 1, '#c8c0a8'); // the nose cone
+        R(rx - 1, top + 1, 4, 7, K); R(rx, top + 1, 2, 6, col); R(rx, top + 3, 2, 1, '#f3ead2'); R(rx, top + 1, 1, 6, 'rgba(255,255,255,0.25)'); // body, a band, a shine
+      });
+      if (!inCrate.length) { R(14, 84, 22, 13, K); R(15, 85, 20, 12, '#8a5a3a'); R(15, 90, 20, 1, '#6b4630'); R(15, 85, 20, 1, '#a07a52'); }
+    }
     if (inCrate.length && festive().xmas) { // December: it's Santa's sack, robots peeking out the top like toys
       for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(18 + i * 5, 80 + (i % 2), 5, 4, K); R(19 + i * 5, 81 + (i % 2), 3, 3, TYPES[ti].c); R(20 + i * 5, 82 + (i % 2), 1, 1, '#4a4a50'); }
       x.fillStyle = K; x.beginPath(); x.ellipse(25.5, 91, 12, 8, 0, 0, Math.PI * 2); x.fill();
@@ -2759,7 +2774,7 @@
         if (/^(main|master)$/i.test(br)) { setTimeout(() => { if (boardBranch === br) startAngel(); }, 800); return; } // the big one
         if (Math.random() < 0.75) setTimeout(() => { if (boardBranch === br) say('kettle', pickNew(['Who needs a branching strategy?', `You know you're on ${br}, right?`], 'branchquip'), 28); }, 1200);
       }));
-      else if (want) steps.push(...boardSteps(want, false, () => say('bot', 'Back to ' + want + '.', 26)));
+      else if (want) steps.push(...boardSteps(want, false, () => { say('bot', 'Back to ' + want + '.', 26); trickOrTreat(); }));
       run(steps);
     },
     hotfix(m) { // on (or off) a hotfix branch
@@ -3041,6 +3056,7 @@
     if (m.label) steps.push(...boardSteps(m.label, false, () => {
       if (hotfix && hotUnsaid) { thisIsFine(chalkText(m.label) + '. This is fine.'); return; } // a hotfix ticket: no "Right."
       say('bot', (isNew ? 'Right. ' : 'Back to ') + chalkText(m.label) + '.', 30);
+      if (!isNew) trickOrTreat();
     }));
     if (isNew) steps.push({ n: 14, pose: 'bin', end: () => { partCol = pick(PARTC); applyTicket(m); } });
     if (isNew && m.spike) steps.push(...spikeDisco(true)); // a spike: the disco goes into discovery
