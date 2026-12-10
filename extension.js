@@ -464,7 +464,7 @@ function stillWrong() {
   const w = [];
   if (testsFailing && testsMine) w.push('tests');
   if (buildFailing) w.push('build');
-  if (broken) w.push('errors');
+  if (broken || wobbly) w.push('errors');
   return w;
 }
 function shipCurrent() {
@@ -598,10 +598,15 @@ function errorsThatCount() {
 }
 
 // Errors in the files you've touched: once you've stopped typing for a bit (so half-typed lines don't count) the
-// robot on the bench starts to wobble and smoke, so you can see something's up. If they're still there a while
-// later, and you're not mid-typing, it blows up. When they're all gone, it settles, or is put back together.
-const WOBBLE_MS = 90000;
-let wobbly = false, wobbleSince = 0;
+// robot on the bench starts to wobble and smoke, so you can see something's up. More of them, or the same ones
+// hanging about, and it sparks too. It only goes bang if you commit or push with them still there (he patches it
+// up, and it goes on smoking till they're fixed). When they're all gone, it settles.
+const SPARK_MS = 45000;
+let wobbly = 0, wobbleSince = 0; // 0 steady, 1 smoking, 2 sparking
+function bangIfErrors(what) {
+  let errs = 0; try { errs = errorsThatCount(); } catch (_) { return; }
+  if (errs > 0 && !conflictOpen) { log(`${what} with ${errs} error${errs === 1 ? '' : 's'} still in: bang`); sendEvent('broke', { commit: true }); }
+}
 function checkBroken() {
   if (conflictOpen) return; // conflict markers aren't your mistakes
   try { checkBrokenNow(); } catch (err) { log('Could not check for errors: ' + err.message); }
@@ -610,11 +615,11 @@ function checkBrokenNow() {
   const now = Date.now();
   const errs = errorsThatCount();
   const settled = now - lastEditAt > 15000;
-  if (!broken && errs === 0 && wobbly) { wobbly = false; log('Errors gone before anything went bang: the robot settles'); sendEvent('steady'); return; }
-  if (!broken && errs > 0 && settled && !wobbly) { wobbly = true; wobbleSince = now; log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot starts to wobble`); sendEvent('wobble'); return; }
-  const nowBroken = broken ? errs > 0 : wobbly && errs > 0 && settled && now - wobbleSince > WOBBLE_MS;
+  if (errs === 0 && wobbly) { wobbly = 0; log('Errors all gone: the robot settles'); sendEvent('steady'); }
+  if (errs > 0 && settled && !wobbly) { wobbly = 1; wobbleSince = now; log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot starts to wobble`); sendEvent('wobble', { level: 1 }); }
+  if (wobbly === 1 && errs > 0 && settled && (errs >= 3 || now - wobbleSince > SPARK_MS)) { wobbly = 2; log('Errors still there: the robot starts to spark'); sendEvent('wobble', { level: 2 }); }
+  const nowBroken = false; // only a commit or push with errors in it goes bang now (bangIfErrors)
   if (nowBroken === broken) return;
-  if (nowBroken) wobbly = false;
   broken = nowBroken;
   if (broken) log(`${errs} error${errs === 1 ? '' : 's'} on lines you've changed: the robot on the bench blows up`);
   else log('All clear again: the robot is quietly put back together');
@@ -778,6 +783,7 @@ function onPush(branch, up) {
   const b = currentBuild(getState());
   log(`Git: pushed ${branch} to ${up || 'the remote'}${b ? ': he asks if the ticket is done' : ''}`);
   sendEvent('pushed', { ticket: !!b, main: isMain(branch) });
+  bangIfErrors('Pushed');
   if (b && !isMain(branch)) send({ type: 'nudgeDone' });
 }
 
@@ -792,6 +798,7 @@ function onCommit(branch, wake) {
     log(`Git: new commit on ${branch}: the robot is now about ${Math.round(Math.min(1, b.prog / 0.8) * 100)}% built`);
   } else log(`Git: new commit on ${branch}`);
   sendEvent('commit', { wake: !!wake });
+  bangIfErrors('Committed');
 }
 
 async function localBranches(repo) {

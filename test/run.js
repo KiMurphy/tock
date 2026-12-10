@@ -21,7 +21,7 @@ const expect = {
   clockoff: ['panel reopened after clocking off: awake false | clockedOff true', 'next day: clockedOff false'],
   commit: ['New ticket STORY-1', 'the robot is now about 17% built', 'the robot is now about 31% built'],
   edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: startWork,startWork,restore,restore,retype'],
-  errors: ['paused 15s+: wobble', 'still there 90s later: wobble,broke', 'syntax error fixed: wobble,broke,fixed', 'starts to wobble', 'the robot on the bench blows up', 'quietly put back together'],
+  errors: ['paused 15s+: wobble', 'still there 45s later: wobble,wobble', 'syntax error fixed: wobble,wobble,steady', 'starts to wobble', 'starts to spark', 'robot settles'],
   files: ['BUG-1 (1 pts): after you edit 1 file 67% built, after an agent edits 13 files 100% built', 'STORY-2 (13 pts): after you edit 1 file 5% built, after an agent edits 13 files 55% built'],
   merge: ['conflicts already there when VS Code opened: nothing', 'your commit: commit', 'clean merge: merged', "pull of a teammate's commit: merged(pull)", 'conflict starts: conflict', 'one file sorted: nothing', 'resolved and committed: conflictResolved', 'another, resolved before committing: conflict,conflictResolved', 'another, then git merge --abort: conflict,conflictAborted', 'your commit again (email in other case): commit'],
   talk: ['first day, normal: chatty', 'after a day, normal: normal', 'set to quiet: quiet', 'set to chatty: chatty', 'first day, set to quiet: quiet'],

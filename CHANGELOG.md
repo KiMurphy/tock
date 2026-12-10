@@ -3,8 +3,9 @@
 ## 1.3.13
 
 - A back-and-forth with the kettle is never trampled: anything else he'd say in the middle of it waits until it's over, then comes one line at a time.
-- Errors give you a warning first. Once you've stopped typing, the robot starts to wobble and smoke; it only blows up if they're still there about a minute and a half later (and you're not mid-typing). Fix them in time and it settles.
-- Half-way there it starts to spark as well. The kettle notices ("That doesn't look right.") and he's on it ("Hollup... let me cook!"); when it starts sparking, so does he ("Uh oh. It's sparking now."). Commit or push with errors about and the kettle has a motto for you.
+- Errors no longer blow the robot up on a timer. Errors on lines you've changed (once you've stopped typing) make it wobble and smoke; more of them, or the same ones hanging about, and it sparks too. The kettle notices ("That doesn't look right.") and he's on it ("Hollup... let me cook!"). Fix them and it settles.
+- It only goes bang if you commit or push with errors still in: he stamps it ("Job's a good 'un."), it blows up, the kettle knew that would happen, and he patches it up before anyone notices. It goes on smoking till the errors are fixed.
+- The rubber duck gets the robot explained to it, thingamajigs and all.
 - In his sleep: "Zzz... robots building robots... building robots..." The kettle explains.
 
 ## 1.3.12
