@@ -1,0 +1,31 @@
+# Publishes Tock to Open VSX (the extension store Cursor, Windsurf and VSCodium use), when you ask it to.
+# Run it from the Actions tab → "Publish to Open VSX" → "Run workflow", after uploading the same version to the
+# VS Code Marketplace. Needs a repository secret called OVSX_PAT holding your open-vsx.org access token.
+name: Publish to Open VSX
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Extension checks
+        run: node test/run.js --quick
+      - name: Package with vsce
+        run: npx --yes @vscode/vsce package --no-dependencies
+      - name: Make sure the kimurphy namespace exists (fine if it already does)
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx create-namespace kimurphy -p "$OVSX_PAT" || true
+      - name: Publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx publish *.vsix -p "$OVSX_PAT"

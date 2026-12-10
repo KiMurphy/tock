@@ -8,6 +8,8 @@ Tock lives in a wee pixel-art workshop in your VS Code panel. Start a ticket and
 
 He doesn't score you, track you or tell you to be more productive. He's company.
 
+![Tock winds up, chalks up a ticket and builds its robot; the app starts ("It's alive!"); a commit with errors in goes bang and he glues it back together; then the finished robot walks out the door](https://raw.githubusercontent.com/KiMurphy/tock/main/images/highlights.gif)
+
 ## Why have a robot in your panel?
 
 - **Long tickets feel like progress.** The robot comes together piece by piece as you work, so a three-day story has something to show for day one.
