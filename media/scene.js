@@ -168,7 +168,10 @@
   // while tests run, a finished-looking robot paces up and down the bench
   const pacing = () => testing && awake && build && !broken && !mini && stageOf() >= 3;
   const paceX = () => { if (!pacing()) return 84; const p = (t % 90) / 90; return Math.round(78 + (p < 0.5 ? p * 2 : 2 - p * 2) * 22); };
-  const stageOf = () => (build ? (build.prog < 0.2 ? 1 : build.prog < 0.5 ? 2 : build.prog < 0.8 ? 3 : 4) : 0);
+  const realStage = () => (build ? (build.prog < 0.2 ? 1 : build.prog < 0.5 ? 2 : build.prog < 0.8 ? 3 : 4) : 0);
+  // what's actually on the bench: new parts only go on when he's working on it (see fitParts),
+  // so nothing appears by magic while he's mopping his brow or off at the kettle
+  const stageOf = () => { if (!build) return 0; const r = realStage(); if (build.seen === undefined || build.seen > r) build.seen = r; return build.seen; };
   const building = () => (!!build && !mini) || benchTaken(); // main's robot on the bench counts: he works on that
 
   // ---------- speech ----------
@@ -2272,7 +2275,24 @@
     return ramp(now, set - 0.5 * H, set + 0.5 * H);
   }
 
+  // Progress (from typing, commits, tests) runs ahead of the bench. The next part goes on while
+  // he's at work on it: a beat into the work pose, or as a part is fitted. If he's free and idle
+  // at the bench with parts owed, he fits one.
+  function fitParts() {
+    if (!build || mini || broken || carrying || gone) return;
+    if (stageOf() >= realStage()) { build.owedAt = undefined; return; }
+    if (build.owedAt === undefined) build.owedAt = t;
+    const fitting = pose === 'fitpart' && seq && seq.f === 7;
+    const working = awake && pose === 'work' && !seq && t - build.owedAt >= 12 && (t - build.owedAt) % 15 === 0;
+    if (fitting || working) {
+      build.seen++; build.owedAt = undefined;
+      // a fixed little burst (no dice rolled, so it doesn't shuffle what else he gets up to)
+      [[-1, -1.1], [-0.5, -0.5], [0, -1.2], [0.6, -0.6], [1, -1]].forEach(([dx, dy], i) => parts.push({ x: 87 + i * 2, y: botTop() + 2, dx, dy, l: 5, c: i % 2 ? '#fff4a0' : '#f6c84c' }));
+    } else if (awake && !seq && !react && pose === 'idle' && t - build.owedAt > 40) run([{ n: 10, pose: 'fitpart' }]);
+  }
+
   function tick() {
+    fitParts();
     keyA += keySpeed();
     if (keySpin > 0) keySpin--;
     if (awake && (pose === 'work' || inZone())) workF += rampMul; else if (!agentOn && pose !== 'wipe' && pose !== 'walk' && pose !== 'sreach') workF = Math.max(0, workF - 3 * rampMul);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.16
+
+- New parts only go on the robot while he's working on it. Before, progress from a commit could make a key or a head appear while he was mopping his brow or off doing something else; now they wait until he's back at the bench, and go on with a wee shower of sparks.
+
 ## 1.3.15
 
 - New trailer GIF at the top of the README.
