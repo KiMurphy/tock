@@ -15,6 +15,7 @@ const expect = {
   donecheck: ['first Done with tests and build failing: doneCheck(tests+build)', 'Done again: doneCheck(tests+build),ship', 'all clear: ship'],
   tally: ['tally: buildsPassed=1 shipped=1 teas=1 testsPassed=1'],
   holidays: ['2026-12-09=hanukkah6', '2027-01-25=burns', '2027-02-05=lunar(Saturday):Goat', '2027-03-25=easter', '2027-03-30=-', '2027-05-14=eidadha(Sunday)', '2027-10-29=diwali+halloween(Sunday)', '2027-11-05=bonfire', '2027-11-30=standrew', '2027-12-27=hanukkah4', '2027-06-01=-'],
+  crash: ['node=yes', 'promise=yes', 'java=yes', 'python=yes', 'rust=yes', 'go=yes', 'vite=yes', 'webpack=yes', 'fine1=no', 'fine2=no', 'fine3=no', 'fine4=no'],
   report: ['opens: a new GitHub issue', 'has versions: true', 'has the log: true', 'fits a link: true'],
   installs: ['after one of two runs: testStart\n', 'two test runs: testStart, fail', 'installs: installStart, installDone(ok), installStart, installDone(failed)', 'agent seen: no', '"npx playwright install" started: parcels arriving'],
   agent: ['agent writing in the open file: still on', 'you typing: ended', 'a checkout git reported late: no agent', 'agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],

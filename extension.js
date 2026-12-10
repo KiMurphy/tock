@@ -983,12 +983,37 @@ function runStarted(label, source, execution) {
     else log(`${source} "${label.slice(0, 60)}" started too (${runs.build.n} builds running)`);
   } else if (kind === 'serve') { // an app starting up: it can run all day, so just the moment it starts (once a minute at most)
     runsQuietUntil = Date.now() + 15000;
+    watchForCrash(execution, label, source);
     if (Date.now() - lastServe < 60000) return;
     lastServe = Date.now(); log(`${source} "${label.slice(0, 60)}" started: it's alive`); sendEvent('serveStart');
   }
 }
+// Runtime errors: your app falling over while it runs. Watched three ways: what a running app prints in the
+// terminal (an uncaught exception, a stack trace, a panic, a dev server failing to compile), the app's process
+// exiting with an error, and the debugger stopping on an exception. Any of those, and the robot goes bang.
+const CRASH = /\b(Uncaught|Unhandled)[^\n]*(Error|Exception|Rejection)|(^|\n)\s*(Uncaught )?(TypeError|ReferenceError|RangeError|SyntaxError)(\s\[\w+\])?: |NullPointerException|NullReferenceException|Traceback \(most recent call last\)|\bpanic: |thread '[^']*' panicked|Segmentation fault|Exception in thread "|Unhandled exception\.|FATAL ERROR|Failed to compile|Internal server error|\bERROR in |Module not found: |Cannot find module '/;
+function crashIn(text) { const m = CRASH.exec(String(text || '')); return m ? m[0].trim().slice(0, 80) : null; }
+let lastCrash = 0;
+function crashed(why) {
+  if (Date.now() - lastCrash < 60000) { log(`Runtime: ${why} (again; once a minute is plenty)`); return; }
+  lastCrash = Date.now(); log(`Runtime: ${why}: bang`); sendEvent('broke', { runtime: true, wake: false });
+}
+function watchForCrash(execution, label, source) {
+  if (!execution || typeof execution.read !== 'function') return;
+  (async () => {
+    let tail = '';
+    try {
+      for await (const d of execution.read()) {
+        tail = (tail + d).slice(-4000);
+        const hit = crashIn(tail);
+        if (hit) { crashed(`${source} "${label.slice(0, 40)}" printed "${hit}"`); tail = ''; }
+      }
+    } catch (_) { /* output not available */ }
+  })();
+}
 function runEnded(label, code, source, execution) {
   const kind = kindOf(label);
+  if (kind === 'serve' && typeof code === 'number' && code !== 0 && ![130, 137, 143, 2].includes(code)) { crashed(`${source} "${label.slice(0, 40)}" exited with code ${code}`); return; } // not you stopping it (Ctrl+C and friends)
   if (kind === 'test') return testResult(label, code, source, execution);
   if ((kind !== 'install' && kind !== 'build') || runs[kind].n === 0) return;
   const r = runs[kind];
@@ -1234,6 +1259,7 @@ async function demo() {
     { label: 'A build runs and passes', run: () => { log('Test: build running'); sendEvent('buildStart', { wake: true }); setTimeout(() => sendEvent('buildDone', { ok: true }), 9000); } },
     { label: 'A build fails (cones until the next good build)', run: () => { log('Test: build failing'); sendEvent('buildStart', { wake: true }); setTimeout(() => sendEvent('buildDone', { ok: false }), 7000); } },
     { label: 'The app starts up', run: () => sendEvent('serveStart', { wake: true }) },
+    { label: 'The app crashes (runtime error)', run: () => { lastCrash = 0; crashed('test: TypeError: Cannot read properties of null'); } },
     { label: 'A commit that clears out lots of code', run: () => sendEvent('commitNote', { note: 'cleanup' }) },
     { label: 'A commit with an essay for a message', run: () => sendEvent('commitNote', { note: 'essay' }) },
     { label: 'An install fails', run: () => { log('Test: install failing'); sendEvent('installStart', { wake: true }); setTimeout(() => sendEvent('installDone', { ok: false }), 9000); } },
@@ -1315,6 +1341,17 @@ function activate(context) {
     vscode.workspace.onDidChangeConfiguration((e) => { const aff = (k) => e.affectsConfiguration('tock.' + k) || e.affectsConfiguration('workshop.' + k); if (aff('latitude') || aff('longitude')) refreshWeather(); if (['coreHoursEnd', 'lateAfter', 'windDownTime', 'finishingTime'].some((k) => aff(k))) sendInit(); if (['ticketTypes', 'points', 'ticketPattern', 'branchPrefixes'].some((k) => aff(k))) { log('Ticket settings changed'); updateStatus(); } if (aff('textSize')) send({ type: 'textSize', size: cfg().get('textSize', 'medium') }); if (aff('motion') || e.affectsConfiguration('workbench.reduceMotion')) send({ type: 'motion', mode: motionMode() }); if (aff('chattiness')) send({ type: 'talk', level: chattiness() }); if (['dialogue', 'latitude', 'longitude'].some((k) => aff(k))) { log(`Voice: ${scottishVoice() ? 'Scottish' : 'plain'}`); sendInit(); } }),
   );
 
+  // The debugger stopping on an exception, or printing a crash
+  if (vscode.debug && vscode.debug.registerDebugAdapterTrackerFactory) {
+    context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory('*', { createDebugAdapterTracker: () => ({
+      onDidSendMessage: (m) => {
+        if (!m || m.type !== 'event') return;
+        if (m.event === 'stopped' && m.body && m.body.reason === 'exception') crashed(`the debugger stopped on an exception${m.body.text ? ' (' + String(m.body.text).slice(0, 60) + ')' : ''}`);
+        else if (m.event === 'output' && m.body && /stderr|console/.test(m.body.category || '')) { const hit = crashIn(m.body.output); if (hit) crashed(`the debug session printed "${hit}"`); }
+      },
+    }) }));
+  }
+
   // Terminal results need VS Code's shell integration (on by default).
   if (vscode.window.onDidStartTerminalShellExecution) {
     context.subscriptions.push(vscode.window.onDidStartTerminalShellExecution((e) => {
@@ -1349,4 +1386,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { _test: { kindOf, noteFor, stillWrong, setFlags: (f) => { testsFailing = !!f.tests; testsMine = !!f.tests; buildFailing = !!f.build; broken = !!f.errors; } }, activate, deactivate };
+module.exports = { _test: { kindOf, noteFor, stillWrong, crashIn, setFlags: (f) => { testsFailing = !!f.tests; testsMine = !!f.tests; buildFailing = !!f.build; broken = !!f.errors; } }, activate, deactivate };

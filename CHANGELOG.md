@@ -5,6 +5,8 @@
 - A back-and-forth with the kettle is never trampled: anything else he'd say in the middle of it waits until it's over, then comes one line at a time.
 - Errors no longer blow the robot up on a timer. Errors on lines you've changed (once you've stopped typing) make it wobble and smoke; more of them, or the same ones hanging about, and it sparks too. The kettle notices ("That doesn't look right.") and he's on it ("Hollup... let me cook!"). Fix them and it settles.
 - It only goes bang if you commit or push with errors still in: he stamps it ("Job's a good 'un."), it blows up, the kettle knew that would happen, and he patches it up before anyone notices. It goes on smoking till the errors are fixed.
+- Runtime errors go bang too: your running app printing an uncaught exception, a stack trace, a panic or a failed compile; the app's process falling over; or the debugger stopping on an exception. ("It worked on my machine!" / "It IS your machine.") At most once a minute.
+- Type-checker errors still don't count, for smoke or bang (`tock.ignoreTypeErrors`, on by default).
 - The rubber duck gets the robot explained to it, thingamajigs and all.
 - In his sleep: "Zzz... robots building robots... building robots..." The kettle explains.
 

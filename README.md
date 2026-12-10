@@ -64,6 +64,7 @@ Everything stays on your machine apart from the weather (more under Privacy belo
 | Tests failing, but only ones you haven't touched that were already failing | "It wisnae me!" The robot's fine |
 | Several test runs at once (in different terminals) | One lot of nerves, and one result once the last finishes: a fail if any of them failed |
 | An install (npm, pnpm, yarn, bun, pip, poetry, uv, `playwright install`, cargo, go, dotnet restore, bundle, composer, brew) | Parcels arrive at the door and pile up while it runs; he unpacks them when it finishes. If it fails, the top one bursts |
+| Your app falling over while it runs (an uncaught exception, a stack trace, a panic, the debugger stopping on an exception) | Bang. He patches it up |
 | A build | Hard hat, hi-vis and a clipboard while the robot gets inspected. If it fails, health and safety get involved until a build passes |
 | Starting your app | You'll see |
 | Clicking **Done** while your tests, the last build or your code are still failing | He checks in first, and the kettle says what's up. Click **Done anyway** and off it goes |

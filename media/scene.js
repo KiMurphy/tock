@@ -119,6 +119,11 @@
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
   let wobbly = false, sparking = false, wobbleAt = -1e9, sparkSaid = false; // errors hanging about: the robot shakes and smokes, then sparks, before anything goes bang
+  function crashLines() { // the app's fallen over while running
+    const line = pickNew(['It worked on my machine!', 'Och! It fell over!', "That wasn't in the plan."], 'crash');
+    say('bot', line, 26);
+    later('kettle', line.startsWith('It worked') ? 'It IS your machine.' : pickNew(['Well, that crashed.', 'And down it goes.'], 'crashk'), 26, 2200);
+  }
   function errorRemark() {
     // (kept in the workshop: it's his wee robots that are smoking, not your code)
     if (Math.random() < 0.65) say('bot', pickNew(['Errors give my wee robots character.', 'Every mistake is a learning opportunity.', "It's just a happy little accident."], 'errbot'), 28);
@@ -2865,6 +2870,14 @@
       if (awake && build && !broken && !seq && Math.random() < 0.5) say('bot', pickNew(['Phew.', "That's better."], 'steady'), 16);
     },
     broke(m) {
+      if (m && m.runtime) { // your app fell over: a bang if there's a robot, and a word about it either way
+        if (!awake) { if (build && !broken) { broken = true; pendingEvents.push({ name: 'fixed' }); } return; }
+        if (seq || react) { if (!pendingEvents.some((q) => q.name === 'broke')) pendingEvents.push({ ...m, name: 'broke' }); return; }
+        if (!build || broken) {
+          run([{ n: 4, pose: 'freeze' }, { n: 24, pose: 'alarm', start: () => crashLines() }]);
+          return;
+        }
+      }
       if (m && m.commit && (seq || react)) { if (!pendingEvents.some((q) => q.name === 'broke')) pendingEvents.push({ ...m, name: 'broke' }); return; } // after the stamp
       if (m && m.tests && waitNerves('broke', m)) return;
       if (m && m.tests && !m.fizzed && awake && build && !broken && stageOf() >= 1) { // overheating first: shake, glow, sparks, smoke... then bang
@@ -2877,13 +2890,14 @@
       if (fixing) { seq = null; fixing = false; gone = false; pose = basePose(); } // broke again mid-repair
       if (!build || broken) { broken = true; return; }
       broken = true; boom = 7; tapedUntil = 0; goldUntil = 0;
-      if (m && (m.tests || m.commit)) pendingEvents.push({ name: 'fixed' }); // he patches it up straight after (and if the errors are still in, it goes on smoking)
+      if (m && (m.tests || m.commit || m.runtime)) pendingEvents.push({ name: 'fixed' }); // he patches it up straight after (and if the errors are still in, it goes on smoking)
       nextMutter = t + Math.floor(rnd(1500, 2500));
       for (let i = 0; i < 22; i++) parts.push({ x: 89 + rnd(-3, 3), y: 58, dx: rnd(-2.4, 2.4), dy: rnd(-3, -0.6), l: 24, c: pick([TYPES[build.type].c, TYPES[build.type].c, '#9aa3ad', '#f6c84c', '#e07a34', K]), grav: 1 });
       for (let i = 0; i < 9; i++) parts.push({ x: 89 + rnd(-6, 6), y: 56 + rnd(-4, 4), dx: rnd(-0.4, 0.4), dy: rnd(-0.6, -0.2), l: 40, l0: 40, c: pick(['#5a5a60', '#6a6a70', '#7a7a80']), cloud: 1 });
       if (awake && !seq) run([
         { n: 4, pose: 'freeze' },                                 // a beat of stunned silence...
         { n: 24, pose: 'alarm', start: () => {     // ...then he jumps back
+          if (m && m.runtime) { crashLines(); return; }
           const line = m && m.again ? pickNew(['Not again!', 'Och, again?!', 'Every time!', 'Still failing, then.']) : m && m.commit ? pickNew(['Och!', 'Ah.', "That wasn't meant to happen."]) : pickNew(['Och!', 'Ah.', "That wasn't meant to happen.", "That's not a bug. It's a feature."]);
           say('bot', line, 26);
           if (m && m.commit) later('kettle', pickNew(['I knew that would happen.', 'Always leave the codebase worse than you found it.'], 'commitbang'), 28, 1900); // committed with errors in
