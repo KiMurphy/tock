@@ -118,7 +118,11 @@
   let act = 0, away = false, heat = 0, asked = false, zoneCool = 0, react = null, armsZ = [];
   let carrying = false, carryHeat = 0, benchHeat = 0, kHeld = false, puff = 0;
   let weather = { kind: 'rain' }, sun = null, duskSaidDay = '';
-  let wobbly = false; // errors hanging about: the robot shakes and smokes before anything goes bang
+  let wobbly = false, wobbleAt = -1e9, sparkSaid = false; // errors hanging about: the robot shakes and smokes, then sparks, before anything goes bang
+  function errorRemark() {
+    if (Math.random() < 0.5) say('bot', pickNew(['Errors give a codebase character.', 'Every mistake is a learning opportunity.'], 'errbot'), 28);
+    else say('kettle', pickNew(['The red squiggly lines are a good thing, right?', 'The absolute state of that code.'], 'errkettle'), 28);
+  }
   let site = null, cones = false, beaconAt = -1e9, hardHat = false, failStreak = 0, paperAt = -1e9; // builds: hard hat, hi-vis, clipboard; failed: beacon, cones
   let forceThink = null, goldNext = false, shineUntil = 0, sigUntil = 0, sigDir = 1, agentOffAt = -1e9; // preview page only: play a chosen thinking moment
   let thinkSince = 0, nextGetGoing = 0; // when this thinking spell began; when he may next remark on getting going
@@ -1861,6 +1865,11 @@
   }
   let smokeUntil = -1e9;
   function conesOut() { // round the robot on the bench (and the obligatory one on its head, see headCone)
+    if (wobbly && build && !broken && !mini && stageOf() >= 1 && t - wobbleAt > 450 && t % 7 === 0 && !calm()) { // half-way to the bang: sparks too
+      const [bx, by] = botAt;
+      for (let i = 0; i < 3; i++) parts.push({ x: bx + 4 + rnd(-5, 5), y: by - 8 + rnd(-4, 3), dx: rnd(-1.2, 1.2), dy: rnd(-1.4, -0.2), l: 7, c: pick(['#fff4a0', '#f6c84c', '#ffffff']), grav: 1 });
+      if (!sparkSaid && awake && !seq && ambientOk()) { sparkSaid = true; errorRemark(); }
+    }
     if (wobbly && build && !broken && !mini && stageOf() >= 1 && t % 16 === 0) { const [bx, by] = botAt; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 10, dx: rnd(-0.1, 0.2), dy: rnd(-0.5, -0.3), l: 22, l0: 22, c: pick(['#7a7a80', '#8a8a90']), cloud: 1, rs: 0.6 }); }
     if (t < smokeUntil && t % 2 === 0) { const [bx, by] = build && !mini ? botAt : [88, 66]; parts.push({ x: bx + 4 + rnd(-2, 2), y: by - 8, dx: rnd(-0.2, 0.3), dy: rnd(-0.7, -0.4), l: 26, l0: 26, c: pick(['#5a5a60', '#6a6a70', '#7a7a80']), cloud: 1, rs: 0.7 }); }
     if (!cones) return;
@@ -2557,6 +2566,7 @@
     startWork(m) { crate = m.crate || crate; takeTicket(m, true); },
     restore(m) { crate = m.crate || crate; takeTicket(m, false); },
     pushed(m) { // pushed to the remote, from wherever
+      if ((wobbly || broken) && awake && Math.random() < 0.6) setTimeout(() => later('kettle', 'Always leave the codebase worse than you found it.', 30, 0), 3500); // after his own line
       if (!awake) return;
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'pushed')) pendingEvents.push({ ...m, name: 'pushed' }); return; } // finish writing up a ticket etc. first
       const after = () => {
@@ -2840,10 +2850,14 @@
         if (awake && !seq && !react && Math.random() < 0.7) say('bot', pickNew(['Right, where does all this go?', 'All present and correct.', 'Unpacked. Mostly.']), 26);
       }
     },
-    wobble() { // errors that have stuck around a bit: the robot shakes and smokes. Not a bang yet.
-      wobbly = true;
-      if (awake && build && !broken && stageOf() >= 1 && !seq && Math.random() < 0.6) run([{ n: 26, pose: 'peer', start: () => say('bot', pickNew(["Hmm. That doesn't look right.", 'Is it meant to be smoking?', 'Steady... steady...'], 'wobble'), 24) }]);
+    wobble() { // errors that have stuck around a bit: the robot shakes and smokes (and sparks, later). Not a bang yet.
+      wobbly = true; wobbleAt = t; sparkSaid = false;
+      if (!awake || !build || broken || stageOf() < 1) return;
+      if (Math.random() < 0.6) { say('kettle', pickNew(["That doesn't look right.", 'Is it meant to be smoking?'], 'wobblek'), 26); later('bot', 'Hollup... let me cook!', 26, 2600); } // the kettle spots it; he's got it in hand
+      else errorRemark();
     },
+    // what they say about errors hanging about: him, ever the optimist; the kettle, not
+    // (errorRemark is called on the wobble, and once more if it gets to sparking)
     steady() {
       if (!wobbly) return;
       wobbly = false;
@@ -2951,6 +2965,7 @@
       react = { p: 'alarm', f: 0, n: 26 }; if (Math.random() < 0.4) say('bot', 'Och.', 16);
     },
     commit() { // a different moment: everything calms down, and he steps back to admire it
+      if ((wobbly || broken) && awake && Math.random() < 0.6) setTimeout(() => later('kettle', 'Always leave the codebase worse than you found it.', 30, 0), 3500); // after his own line
       if (!awake) return;
       workF = 0; calmUntil = t + 300;
       if (seq) return;
