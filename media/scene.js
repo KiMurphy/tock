@@ -2078,7 +2078,17 @@
       });
       if (!inCrate.length) { R(14, 84, 22, 13, K); R(15, 85, 20, 12, '#8a5a3a'); R(15, 90, 20, 1, '#6b4630'); R(15, 85, 20, 1, '#a07a52'); }
     }
-    if (inCrate.length && festive().xmas) { // December: it's Santa's sack, robots peeking out the top like toys
+    if (inCrate.length && holiHas('halloween')) { // Halloween: a trick-or-treat pumpkin pail, robots peeking out like sweets
+      x.strokeStyle = K; x.lineWidth = 1; x.beginPath(); x.arc(25.5, 84, 9, Math.PI, 0); x.stroke(); // the handle
+      for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(18 + i * 5, 80 + (i % 2), 5, 4, K); R(19 + i * 5, 81 + (i % 2), 3, 3, TYPES[ti].c); R(20 + i * 5, 82 + (i % 2), 1, 1, '#4a4a50'); }
+      x.fillStyle = K; x.beginPath(); x.ellipse(25.5, 91, 12, 8, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#e8741a'; x.beginPath(); x.ellipse(25.5, 91, 11, 7, 0, 0, Math.PI * 2); x.fill();
+      R(14, 84, 24, 2, K); R(15, 85, 22, 1, '#c85a10'); // the rim
+      R(20, 87, 1, 9, '#c85a10'); R(30, 87, 1, 9, '#c85a10'); R(17, 89, 2, 3, '#f6a050'); // ribs, a shine
+      R(21, 88, 3, 2, K); R(27, 88, 3, 2, K); R(22, 87, 1, 1, K); R(28, 87, 1, 1, K); // the eyes
+      R(21, 92, 9, 1, K); R(22, 93, 7, 1, K); R(23, 92, 1, 1, '#e8741a'); R(27, 92, 1, 1, '#e8741a'); // the grin, two teeth
+      if (inCrate.length > 3) R(34, 88, 2, 2, '#f3ead2');
+    } else if (inCrate.length && festive().xmas) { // December: it's Santa's sack, robots peeking out the top like toys
       for (let i = 0; i < Math.min(3, inCrate.length); i++) { const ti = inCrate[i]; R(18 + i * 5, 80 + (i % 2), 5, 4, K); R(19 + i * 5, 81 + (i % 2), 3, 3, TYPES[ti].c); R(20 + i * 5, 82 + (i % 2), 1, 1, '#4a4a50'); }
       x.fillStyle = K; x.beginPath(); x.ellipse(25.5, 91, 12, 8, 0, 0, Math.PI * 2); x.fill();
       x.fillStyle = '#b83a2e'; x.beginPath(); x.ellipse(25.5, 91, 11, 7, 0, 0, Math.PI * 2); x.fill();
