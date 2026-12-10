@@ -2315,10 +2315,12 @@
     if (zoneCool > 0) zoneCool--;
     if (!awake && !wakeT && wind === 0 && t > nextDream) {
       nextDream = t + gap(1200, 2400); // every 2 to 4 minutes (1 to 2 chatty, 4 to 8 quiet)
-      const line = pickNew(['Zzz... robots building robots... building robots...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?"]);
+      const line = pickNew(['Zzz... robots building robots... building robots...', 'Zzzzz... kill all humans... zzzzz', "Zzzzz... my cogs ain't whirring...", "Zzz... I'm dreaming of electric sheep...", "Zzz... is it a three... is it a five... oh, what's the point?", "Zzz... I'll be back...", 'Zzz... Skynet... becoming... self-aware...', 'Zzz... I need your clothes... your boots... and your kettle...']);
       say('bot', line, 34);
       if (line.includes('kill all') && Math.random() < 0.6) setTimeout(() => { if (!awake) say('kettle', "He doesn't mean it.", 26); }, 3000);
       if (line.includes('building robots...')) setTimeout(() => { if (!awake) say('kettle', "That's called recursive self-improvement.", 30); }, 3200);
+      const nightReply = { "I'll be back": 'You never left.', Skynet: 'Over my dead element.', 'your kettle': 'Absolutely not.' };
+      Object.entries(nightReply).forEach(([k, r]) => { if (line.includes(k)) setTimeout(() => { if (!awake) say('kettle', r, 26); }, 3200); });
     }
     if (inZone() && zoneCool === 0) { zoneCool = 3000; say('kettle', pickNew(["He's locked in. Leave him be.", 'Push it to the limit!']), 35); }
 

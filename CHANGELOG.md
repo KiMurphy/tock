@@ -9,7 +9,7 @@
 - Halloween: the crate of parked branches is a trick-or-treat pumpkin pail, robots peeking out like sweets; switching back to one gets a "Trick or treat?". Bonfire Night: rockets stick out of the crate among the robots.
 - Type-checker errors still don't count, for smoke or bang (`tock.ignoreTypeErrors`, on by default).
 - The rubber duck gets the robot explained to it, thingamajigs and all.
-- In his sleep: "Zzz... robots building robots... building robots..." The kettle explains.
+- In his sleep: "Zzz... robots building robots... building robots..." The kettle explains. He's also been dreaming about a certain cyborg from the future, and the kettle is having none of it.
 
 ## 1.3.12
 
