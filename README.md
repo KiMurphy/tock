@@ -26,7 +26,7 @@ He doesn't score you, track you or tell you to be more productive. He's company.
 
 ## Getting started
 
-1. Install Tock.
+1. Install Tock: search "Tock" in the Extensions view, or get him from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=kimurphy.tock-the-tinkerer). On Cursor, Windsurf, VSCodium or another VS Code fork, he's on [Open VSX](https://open-vsx.org/extension/kimurphy/tock-the-tinkerer).
 2. Open the bottom panel (`Ctrl+J`, or `Cmd+J` on a Mac) and click the **Tock** tab. Drag the panel taller if he looks small.
 3. Tell him where you are when he asks, for the weather in his window.
 4. Start working. Type a ticket ID into the bar under the workshop, or check out a branch with one in its name (like `feat/ABC-123-new-meter`) and he picks it up himself.
