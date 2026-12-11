@@ -97,7 +97,7 @@
   let bT = 0, kT = 0;
   const WELCOME_LEN = 220;
   let welcomeAt = -1e9; // the grand opening (below): while it plays, only its own lines get said
-  const WELCOME_LINES = new Set(['*drumroll*', 'Where every ticket becomes a robot.', 'Where dreams are hand-crafted.', 'Where anything... is possible.', "It's a shed.", "...It's a shed."]);
+  const WELCOME_LINES = new Set(['*drumroll*', 'Where every ticket becomes a robot.', 'Where anything is possible.', 'Where the only limit... is yourself.', "It's a shed.", "...It's a shed."]);
   // When he and the kettle would talk over each other and there's no room side by side, the second one waits
   // until the first has finished, then says it. Whoever is already talking keeps their spot, so no bubble jumps.
   const heldLine = { bot: null, kettle: null }, quietSince = { bot: 0, kettle: 0 };
@@ -1999,7 +1999,8 @@
   };
   let popped = -1e9;
   // The very first time the panel opens: a grand opening for the workshop, then the kettle lets the air out of it.
-  // Dark, a spotlight on him, a drumroll from the kettle; lights, banner, fireworks and confetti; three big lines;
+  // Dark, a spotlight on him, a drumroll from the kettle; lights, banner, fireworks and confetti; three big lines,
+  // each grander than the last (the last one's Zombo.com's);
   // "It's a shed." Then it's an ordinary day. The extension asks where you are once it's over.
   let welcomeDue = false;
   const welcoming = () => t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN;
@@ -2019,8 +2020,8 @@
     if (f === 12) wsay('kettle', '*drumroll*', 26);
     if (f === 40 && !calm()) for (let i = 0; i < 40; i++) parts.push({ x: rnd(20, 140), y: rnd(-6, 2), dx: rnd(-0.4, 0.4), dy: rnd(0.2, 1.2), l: 60, c: pick(['#ff5a4a', '#ffd23a', '#6ad8ff', '#ff7ad8', '#9aff7a', '#ffffff']), grav: 1, big: Math.random() < 0.3, wob: i });
     if (f === 44) wsay('bot', 'Where every ticket becomes a robot.', 30);
-    if (f === 80) wsay('bot', 'Where dreams are hand-crafted.', 30);
-    if (f === 116) wsay('bot', 'Where anything... is possible.', 32);
+    if (f === 80) wsay('bot', 'Where anything is possible.', 30);
+    if (f === 116) wsay('bot', 'Where the only limit... is yourself.', 32);
     if (f === 152) wsay('kettle', "It's a shed.", 26);
     if (f === 182) wsay('bot', "...It's a shed.", 26);
     if (f === WELCOME_LEN - 1) post({ type: 'welcomed' });
