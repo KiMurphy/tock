@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.18
+
+- A grand opening the first time you open his panel: the lights go down, a spotlight, a drumroll from the kettle, then banner, fireworks and confetti while he gives the big speech. The kettle has the last word. The question about where you are waits until it's over.
+
 ## 1.3.17
 
 - Diwali, Hanukkah, both Eids and Lunar New Year now come round up to 2035 (they ran out in 2030 and 2031). Eid al-Fitr lands twice in 2033 and gets both, and Hanukkah 2035 runs on into New Year's Day 2036.
