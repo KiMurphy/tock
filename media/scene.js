@@ -1506,11 +1506,13 @@
   // Moving festivals from published tables (checked December 2026; the Eids are expected dates, which can move a day
   // with the moon, so they show for two days). Months count from 0. Past the end of a table, that festival just
   // doesn't show until it's extended.
-  const DIWALI = { 2026: [10, 8], 2027: [9, 29], 2028: [9, 17], 2029: [10, 5], 2030: [9, 26] }; // the main day (Lakshmi Puja)
-  const HANUKKAH = { 2026: [11, 4], 2027: [11, 24], 2028: [11, 12], 2029: [11, 1], 2030: [11, 20] }; // the evening of the first candle
-  const EID_FITR = { 2027: [2, 9], 2028: [1, 27], 2029: [1, 14], 2030: [1, 4], 2031: [0, 24] };
-  const LUNAR = { 2027: [1, 6, 'Goat'], 2028: [0, 26, 'Monkey'], 2029: [1, 13, 'Rooster'], 2030: [1, 3, 'Dog'], 2031: [0, 23, 'Pig'] };
-  const EID_ADHA = { 2027: [4, 16], 2028: [4, 5], 2029: [3, 24], 2030: [3, 13], 2031: [3, 2] };
+  // Dates from lunar and lunisolar calendars, worked out ahead (months count from 0). A year can hold a list when
+  // something lands twice in it (Eid al-Fitr in 2033). Past the end of a table that day just doesn't come round.
+  const DIWALI = { 2026: [10, 8], 2027: [9, 29], 2028: [9, 17], 2029: [10, 5], 2030: [9, 26], 2031: [10, 14], 2032: [10, 2], 2033: [9, 22], 2034: [10, 10], 2035: [9, 30] }; // the main day (Lakshmi Puja)
+  const HANUKKAH = { 2026: [11, 4], 2027: [11, 24], 2028: [11, 12], 2029: [11, 1], 2030: [11, 20], 2031: [11, 9], 2032: [10, 27], 2033: [11, 16], 2034: [11, 6], 2035: [11, 25] }; // the evening of the first candle
+  const EID_FITR = { 2027: [2, 9], 2028: [1, 27], 2029: [1, 14], 2030: [1, 4], 2031: [0, 24], 2032: [0, 14], 2033: [[0, 2], [11, 23]], 2034: [11, 12], 2035: [11, 1] };
+  const LUNAR = { 2027: [1, 6, 'Goat'], 2028: [0, 26, 'Monkey'], 2029: [1, 13, 'Rooster'], 2030: [1, 3, 'Dog'], 2031: [0, 23, 'Pig'], 2032: [1, 11, 'Rat'], 2033: [0, 31, 'Ox'], 2034: [1, 19, 'Tiger'], 2035: [1, 8, 'Rabbit'] };
+  const EID_ADHA = { 2027: [4, 16], 2028: [4, 5], 2029: [3, 24], 2030: [3, 13], 2031: [3, 2], 2032: [2, 22], 2033: [2, 11], 2034: [2, 1], 2035: [1, 18] };
   const dayNo = (y, m, dd) => Math.round(Date.UTC(y, m, dd) / 864e5);
   const dowOf = (n) => new Date(n * 864e5).getUTCDay(); // 0 Sunday .. 6 Saturday
   const workdayOf = (n) => (dowOf(n) === 6 ? n - 1 : dowOf(n) === 0 ? n - 2 : n); // a weekend date: the Friday before
@@ -1533,19 +1535,15 @@
       if (today >= Math.min(a, workdayOf(a)) && today <= b) return Object.assign({ key }, main !== undefined && today < main && workdayOf(main) === today && main !== today ? { forDay: DAYNAMES[dowOf(main)] } : {}, extra);
       return null;
     };
-    const tab = (t2) => (t2[y] ? dayNo(y, t2[y][0], t2[y][1]) : null);
+    // every date in a table for this year and last (so Hanukkah running over New Year still counts)
+    const dates = (t2) => [y - 1, y].flatMap((yr) => { const v = t2[yr]; if (!v) return []; return (Array.isArray(v[0]) ? v : [v]).map((e) => ({ n: dayNo(yr, e[0], e[1]), e })); });
     const all = []; // more than one can land together (Diwali and Halloween in 2027, Hanukkah and Christmas)
     const add = (r) => { if (r) all.push(r); };
-    const hk = tab(HANUKKAH);
-    if (hk !== null && today >= hk && today <= hk + 7) all.push({ key: 'hanukkah', n: today - hk + 1 });
-    const dv = tab(DIWALI);
-    if (dv !== null) add(span('diwali', dv - 2, dv + 2, dv));
-    const ln = tab(LUNAR);
-    if (ln !== null) add(span('lunar', ln, ln + 6, ln, { animal: LUNAR[y][2] })); // New Year's day and the week after
-    const ef = tab(EID_FITR);
-    if (ef !== null) add(span('eidfitr', ef, ef + 1, ef));
-    const ea = tab(EID_ADHA);
-    if (ea !== null) add(span('eidadha', ea, ea + 1, ea));
+    dates(HANUKKAH).forEach(({ n: hk }) => { if (today >= hk && today <= hk + 7) all.push({ key: 'hanukkah', n: today - hk + 1 }); });
+    dates(DIWALI).forEach(({ n: dv }) => add(span('diwali', dv - 2, dv + 2, dv)));
+    dates(LUNAR).forEach(({ n: ln, e }) => add(span('lunar', ln, ln + 6, ln, { animal: e[2] }))); // New Year's day and the week after
+    dates(EID_FITR).forEach(({ n: ef }) => add(span('eidfitr', ef, ef + 1, ef)));
+    dates(EID_ADHA).forEach(({ n: ea }) => add(span('eidadha', ea, ea + 1, ea)));
     const es = easterOf(y);
     if (today >= es - 3 && today <= es + 1) all.push({ key: 'easter' }); // Thursday before Good Friday to Easter Monday
     add(on('burns', dayNo(y, 0, 25))); add(on('standrew', dayNo(y, 10, 30))); add(on('halloween', dayNo(y, 9, 31))); add(on('bonfire', dayNo(y, 10, 5)));

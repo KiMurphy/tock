@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.17
+
+- Diwali, Hanukkah, both Eids and Lunar New Year now come round up to 2035 (they ran out in 2030 and 2031). Eid al-Fitr lands twice in 2033 and gets both, and Hanukkah 2035 runs on into New Year's Day 2036.
+- More search words, so he turns up when people look for a pet or a companion.
+
 ## 1.3.16
 
 - New parts only go on the robot while he's working on it. Before, progress from a commit could make a key or a head appear while he was mopping his brow or off doing something else; now they wait until he's back at the bench, and go on with a wee shower of sparks.
