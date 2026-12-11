@@ -95,6 +95,9 @@
   let letters = 0, mini = null, door = 0, outside = [];
   let awake = false, wind = 0, keySpin = 0, windSpeed = 0, keyA = 0, wakeT = 0;
   let bT = 0, kT = 0;
+  const WELCOME_LEN = 220;
+  let welcomeAt = -1e9; // the grand opening (below): while it plays, only its own lines get said
+  const WELCOME_LINES = new Set(['*drumroll*', 'Where every ticket becomes a robot.', 'Where dreams are hand-crafted.', 'Where anything... is possible.', "It's a shed.", "...It's a shed."]);
   // When he and the kettle would talk over each other and there's no room side by side, the second one waits
   // until the first has finished, then says it. Whoever is already talking keeps their spot, so no bubble jumps.
   const heldLine = { bot: null, kettle: null }, quietSince = { bot: 0, kettle: 0 };
@@ -229,6 +232,7 @@
     setTimeout(() => say(who, txt, dur, true), ms);
   }
   function say(who, txt, dur, inChat) {
+    if (t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN && !WELCOME_LINES.has(txt)) return; // nothing else gets a word in during the grand opening (a sleep-talk reply still on its way, say)
     if (!inChat && Date.now() < chatUntil) { // held till the conversation's over, then one after another, not all at once
       const slot = Math.max(chatUntil + 400, holdNext), wait = slot - Date.now();
       if (wait > 12000) return; // a pile-up: let this one go rather than say it long after the fact
@@ -1997,27 +2001,28 @@
   // The very first time the panel opens: a grand opening for the workshop, then the kettle lets the air out of it.
   // Dark, a spotlight on him, a drumroll from the kettle; lights, banner, fireworks and confetti; three big lines;
   // "It's a shed." Then it's an ordinary day. The extension asks where you are once it's over.
-  let welcomeAt = -1e9, welcomeDue = false;
-  const WELCOME_LEN = 220;
+  let welcomeDue = false;
   const welcoming = () => t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN;
   function startWelcome() {
     welcomeDue = false; welcomeAt = t;
+    bb.style.opacity = 0; kb.style.opacity = 0; bT = 0; kT = 0; heldLine.bot = null; heldLine.kettle = null; chatUntil = 0; holdNext = 0; // anything he was mumbling in his sleep goes
     if (!awake) { awake = true; wakeT = 0; wind = 3; keySpin = 0; hintT = 0; kb.style.opacity = 0; post({ type: 'wound' }); }
     festiveChecked = true; // no Ho ho ho or New Year straight over the top of it
     ambientQuietUntil = Math.max(ambientQuietUntil, t + WELCOME_LEN + 150); nextDaydream = Math.max(nextDaydream, t + WELCOME_LEN + 300);
     run([{ n: 40, pose: 'idle' }, { n: 135, pose: 'cheer' }, { n: 45, pose: 'idle' }]);
   }
+  const wsay = (who, txt, dur) => say(who, txt, dur, true);
   function welcomeTick() {
     if (welcomeDue && t > 15 && !seq && !react) startWelcome();
     if (!welcoming()) return;
     const f = t - welcomeAt;
-    if (f === 12) say('kettle', '*drumroll*', 26);
+    if (f === 12) wsay('kettle', '*drumroll*', 26);
     if (f === 40 && !calm()) for (let i = 0; i < 40; i++) parts.push({ x: rnd(20, 140), y: rnd(-6, 2), dx: rnd(-0.4, 0.4), dy: rnd(0.2, 1.2), l: 60, c: pick(['#ff5a4a', '#ffd23a', '#6ad8ff', '#ff7ad8', '#9aff7a', '#ffffff']), grav: 1, big: Math.random() < 0.3, wob: i });
-    if (f === 44) say('bot', 'Where every ticket becomes a robot.', 30);
-    if (f === 80) say('bot', 'Where dreams are hand-crafted.', 30);
-    if (f === 116) say('bot', 'Where anything... is possible.', 32);
-    if (f === 152) say('kettle', "It's a shed.", 26);
-    if (f === 182) say('bot', "...It's a shed.", 26);
+    if (f === 44) wsay('bot', 'Where every ticket becomes a robot.', 30);
+    if (f === 80) wsay('bot', 'Where dreams are hand-crafted.', 30);
+    if (f === 116) wsay('bot', 'Where anything... is possible.', 32);
+    if (f === 152) wsay('kettle', "It's a shed.", 26);
+    if (f === 182) wsay('bot', "...It's a shed.", 26);
     if (f === WELCOME_LEN - 1) post({ type: 'welcomed' });
   }
   function drawWelcome() {
