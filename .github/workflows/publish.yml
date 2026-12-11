@@ -1,0 +1,45 @@
+# Publishes Tock to the stores whenever the version number in package.json changes on main.
+#   - Open VSX (the store Cursor, Windsurf and VSCodium use): needs the repository secret OVSX_PAT.
+#   - VS Code Marketplace: runs once you add a repository secret called VSCE_PAT; skipped until then.
+# A store that already has this version is left alone, so editing package.json without bumping the
+# version publishes nothing. You can also run it by hand: Actions → "Publish" → "Run workflow".
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Extension checks
+        run: node test/run.js --quick
+      - name: Package with vsce
+        run: npx --yes @vscode/vsce package --no-dependencies
+      - name: Publish to Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish *.vsix -p "$OVSX_PAT" --skip-duplicate
+      - name: Publish to the VS Code Marketplace
+        if: env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish --packagePath *.vsix -p "$VSCE_PAT" --skip-duplicate
+      - name: Note any store that was skipped
+        run: |
+          [ -n "$OVSX_PAT" ] || echo "::notice::No OVSX_PAT secret, so Open VSX was skipped."
+          [ -n "$VSCE_PAT" ] || echo "::notice::No VSCE_PAT secret, so the VS Code Marketplace was skipped."
