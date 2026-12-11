@@ -224,8 +224,12 @@ function buildMsg(b) { return b ? { type: b.type, prog: b.prog, label: b.label |
 
 function sendInit() {
   const s = getState();
+  // brand new to him (not just new to this version): the grand opening, once
+  const welcome = !ctx.globalState.get('tock.welcomed') && !ctx.globalState.get('tock.firstSeen') && !ctx.globalState.get('workshop.everWound');
+  if (welcome) welcomePending = true;
   send({
     type: 'init',
+    welcome,
     awake: isAwake(),
     seen: !!ctx.globalState.get('workshop.everWound'),
     scots: scottishVoice(),
@@ -250,6 +254,7 @@ function sendInit() {
 function onMessage(m) {
   switch (m && m.type) {
     case 'ready': log('Tock panel opened'); sendInit(); updateStatus(); break;
+    case 'welcomed': log('First run: the grand opening played'); ctx.globalState.update('tock.welcomed', true); welcomePending = false; if (placeAskWaiting) { placeAskWaiting = false; askPlaceNow(1500); } break;
     case 'startTicket': {
       const id = String(m.id || '').trim();
       if (!/^\S{1,20}$/.test(id)) break;
@@ -1191,14 +1196,24 @@ async function setPlace() {
     return true;
   }
 }
+// Asked once. If the grand opening is about to play (or playing), the question waits until it's over, so it
+// doesn't pop up over the top of it; if the panel isn't opened, it comes anyway after a minute and a half.
+let welcomePending = false, placeAskWaiting = false;
 function askPlaceOnce() {
+  if (ctx.globalState.get('tock.placeAsked') || placeIsSet()) return;
+  const fresh = !ctx.globalState.get('tock.welcomed') && !ctx.globalState.get('tock.firstSeen') && !ctx.globalState.get('workshop.everWound');
+  if (!fresh) { askPlaceNow(4000); return; }
+  placeAskWaiting = true;
+  setTimeout(() => { if (placeAskWaiting && !welcomePending) { placeAskWaiting = false; askPlaceNow(0); } }, 90000);
+}
+function askPlaceNow(ms) {
   if (ctx.globalState.get('tock.placeAsked') || placeIsSet()) return;
   setTimeout(async () => {
     const a = await vscode.window.showInformationMessage("Tock's workshop is in Glasgow. Where's yours? It sets the weather in his window, when it gets dark, and how he talks.", 'Set my location', 'Keep Glasgow');
     await ctx.globalState.update('tock.placeAsked', true); // once only: any answer, or closing it, counts
     log(`First run: ${a === 'Set my location' ? 'setting a location' : a ? 'kept Glasgow' : 'closed the location question'}`);
     if (a === 'Set my location') setPlace();
-  }, 4000);
+  }, ms);
 }
 
 // ---------- weather & daylight ----------

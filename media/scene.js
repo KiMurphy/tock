@@ -651,6 +651,7 @@
     Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
     4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
     '!': '010010010000010', '-': '000000111000000', _: '000000000000111', '/': '001001010100100', '#': '101111101111101', '.': '000000000000010', ':': '000010000010000',
+    "'": '010010000000000',
   };
   // a little narrower than the pegboard above it, and centred under it
   const BOARD = { x: 21, y: 34, w: 36, h: 15, cx: 38 };
@@ -1621,6 +1622,7 @@
     if (holiHas('bonfire') || holiHas('diwali') || holiHas('lunar')) fireworksOut(1); // after dark
     if (festive().hogmanay) fireworksOut(1);
     else if (newYear && t - nyStart < 240) fireworksOut(2, true); // the New Year moment: fireworks, day or night
+    else if (welcoming() && t - welcomeAt >= 40 && t - welcomeAt < 175) fireworksOut(2, true); // the grand opening
   }
   // the days out: something on the window sill (top at y 44), now and then something in the window
   const SILL = WY + WH + 2;
@@ -1992,6 +1994,50 @@
     burns: [["Wee, sleekit, cow'rin, tim'rous beastie...", "That's a different poem."]],
   };
   let popped = -1e9;
+  // The very first time the panel opens: a grand opening for the workshop, then the kettle lets the air out of it.
+  // Dark, a spotlight on him, a drumroll from the kettle; lights, banner, fireworks and confetti; three big lines;
+  // "It's a shed." Then it's an ordinary day. The extension asks where you are once it's over.
+  let welcomeAt = -1e9, welcomeDue = false;
+  const WELCOME_LEN = 220;
+  const welcoming = () => t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN;
+  function startWelcome() {
+    welcomeDue = false; welcomeAt = t;
+    if (!awake) { awake = true; wakeT = 0; wind = 3; keySpin = 0; hintT = 0; kb.style.opacity = 0; post({ type: 'wound' }); }
+    festiveChecked = true; // no Ho ho ho or New Year straight over the top of it
+    ambientQuietUntil = Math.max(ambientQuietUntil, t + WELCOME_LEN + 150); nextDaydream = Math.max(nextDaydream, t + WELCOME_LEN + 300);
+    run([{ n: 40, pose: 'idle' }, { n: 135, pose: 'cheer' }, { n: 45, pose: 'idle' }]);
+  }
+  function welcomeTick() {
+    if (welcomeDue && t > 15 && !seq && !react) startWelcome();
+    if (!welcoming()) return;
+    const f = t - welcomeAt;
+    if (f === 12) say('kettle', '*drumroll*', 26);
+    if (f === 40 && !calm()) for (let i = 0; i < 40; i++) parts.push({ x: rnd(20, 140), y: rnd(-6, 2), dx: rnd(-0.4, 0.4), dy: rnd(0.2, 1.2), l: 60, c: pick(['#ff5a4a', '#ffd23a', '#6ad8ff', '#ff7ad8', '#9aff7a', '#ffffff']), grav: 1, big: Math.random() < 0.3, wob: i });
+    if (f === 44) say('bot', 'Where every ticket becomes a robot.', 30);
+    if (f === 80) say('bot', 'Where dreams are hand-crafted.', 30);
+    if (f === 116) say('bot', 'Where anything... is possible.', 32);
+    if (f === 152) say('kettle', "It's a shed.", 26);
+    if (f === 182) say('bot', "...It's a shed.", 26);
+    if (f === WELCOME_LEN - 1) post({ type: 'welcomed' });
+  }
+  function drawWelcome() {
+    if (!welcoming()) return;
+    const f = t - welcomeAt;
+    if (f < 40) { // the house lights down; from f 10 a spotlight on him
+      x.save(); x.fillStyle = 'rgba(6, 6, 12, 0.9)'; x.beginPath(); x.rect(0, 0, 160, 100);
+      if (f >= 10) x.ellipse(84 + ox, 44, 26, 36, 0, 0, Math.PI * 2);
+      x.fill('evenodd');
+      if (f >= 10) { x.globalAlpha = 0.14; x.fillStyle = '#fff2b0'; x.beginPath(); x.moveTo(78 + ox, 0); x.lineTo(90 + ox, 0); x.lineTo(110 + ox, 44); x.lineTo(58 + ox, 44); x.closePath(); x.fill(); }
+      x.restore();
+      return;
+    }
+    if (f < 175) { // the banner, unfurling from the middle (strung along the bench front: the bubbles take the top)
+      const txt = "WELCOME TO TOCK'S WORKSHOP", tw = txt.length * 4 - 1, full = tw + 8, w = Math.min(full, Math.round(full * (f - 40) / 8));
+      const bx = 80 - Math.floor(w / 2), by = 68; // hung along the front of the bench, clear of the speech bubbles
+      R(bx, by, w, 11, '#8a1f24'); R(bx, by, w, 1, '#b8323a'); R(bx, by + 10, w, 1, '#5e1418');
+      if (w >= full) { R(bx - 2, by + 1, 2, 9, '#6e181c'); R(bx + w, by + 1, 2, 9, '#6e181c'); chalk(txt, bx + 4, by + 3, '#ffd23a'); }
+    }
+  }
   function popBurst() { // out of the popper's mouth, up and to the right
     const px = 106 + ox, py = 18;
     for (let i = 0; i < 34; i++) parts.push({ x: px, y: py, dx: rnd(-0.6, 1.6), dy: rnd(-2.6, -0.8), l: 34, c: pick(['#ff5a4a', '#ffd23a', '#6ad8ff', '#ff7ad8', '#9aff7a', '#ffffff']), grav: 1, big: Math.random() < 0.3 });
@@ -2290,6 +2336,7 @@
   }
 
   function tick() {
+    welcomeTick();
     fitParts();
     keyA += keySpeed();
     if (keySpin > 0) keySpin--;
@@ -3291,7 +3338,9 @@
         if (m.weather) weather = m.weather;
         if (m.sun) sun = m.sun;
         dk = daylight(nowMs()); phase = dayPhase(nowMs());
+        if (m.welcome && !welcoming()) welcomeDue = true;
         break;
+      case 'welcome': if (!welcoming()) welcomeDue = true; break;
       case 'activity': if (act === 0 && m.level >= 1 && t - thinkSince > 1800) backToWork(false); // after three minutes or more of thinking
         if (!awake && !wakeT && m.level >= 1) quickWake(); // you've started work: he wakes up (or you can wind him first, as a ritual)
         if (m.level === 0 && act !== 0) thinkSince = t;
@@ -3362,6 +3411,7 @@
   }
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tally) closeTally(); });
   function overlays() {
+    drawWelcome();
     if (!tally) return;
     overlaysTally();
   }
