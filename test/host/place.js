@@ -13,7 +13,7 @@ const vscode = { window: { state: { focused: true }, registerWebviewViewProvider
 const o = Module._load; Module._load = function (r, ...a) { return r === 'vscode' ? vscode : o.call(this, r, ...a); };
 let geo = () => ({ results: [] });
 global.fetch = async (url) => { if (url.includes('geocoding')) { const r = geo(url); if (r instanceof Error) throw r; return { json: async () => r }; } throw new Error('no weather here'); };
-const realTimeout = setTimeout; global.setTimeout = (f, ms) => realTimeout(f, ms === 4000 ? 0 : ms); // don't wait 4s for the first-run question
+const realTimeout = setTimeout; global.setTimeout = (f, ms) => realTimeout(f, ms === 4000 || ms === 90000 ? 0 : ms); // don't wait for the first-run question (4s, or 90s on a fresh install when the panel's not opened for the welcome)
 const ext = require(require('path').join(__dirname, '..', '..', 'extension.js'));
 const ctx = { subscriptions: [], workspaceState: store(), globalState: store(), extensionUri: {} };
 const wait = (ms) => new Promise((r) => realTimeout(r, ms));
