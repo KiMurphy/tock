@@ -324,6 +324,10 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut
     $('todl').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   }
   $('tod').addEventListener('input', () => setTime(+$('tod').value));
+  // The slider pins a time of day, but it's stored as an offset from the real clock, so a preview left open
+  // drifts (open at 11pm on the slider's noon, come back next lunchtime: 1am, dark, lamp on). Re-pin it every
+  // half-minute, with today's sunrise and sunset.
+  setInterval(() => { sun = { rise: at(8 + 35 / 60), set: at(15.75) }; send({ type: 'sun', sun }); setTime(+$('tod').value); }, 30000);
   $('mallow').onclick = () => { log('Marshmallow time'); ev('marshmallow', { wake: true }); };
   let scots = true;
   $('goldnext').onclick = () => { send({ type: 'goldNext' }); log('The next ticket you bring back from Done gets gold-plated'); };
