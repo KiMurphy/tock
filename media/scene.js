@@ -2544,7 +2544,7 @@
           const QUIPS = [
             ["Agile? I'm extremely agile.", 'Clearly.'],
             ["One day I'll build a robot that builds robots.", "That's you. You're that."],
-            ['What if the real tickets were the friends we made along the way?', "They weren't."],
+            ['What if the real tickets were the friends we made along the way?', 'That makes no sense.'],
             ['Technical debt? I prefer technical investment.', "You'd be bankrupt."],
           ];
           const line = pickNew(QUIPS.map((q) => q[0]), 'quip'), reply = QUIPS.find((q) => q[0] === line)[1];
