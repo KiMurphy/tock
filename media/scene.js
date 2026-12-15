@@ -2498,7 +2498,7 @@
       else if (building() && act === 0 && !testing && !broken && t > nextDaydream) { // thinking a long while: his mind wanders
         nextDaydream = t + gap(1200, 1800);
         // the first of a thinking spell is always about thinking, so you know what this state is; the daft ones come later
-        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []).concat(HOLI_QUIPS[holiKey()] ? ['holiquip', 'holiquip'] : []), 'think');
+        const what = forceThink ? forceThink : firstThink ? pickNew(['mutter', 'affirm', 'kettle', 'cogitate'], 'think') : pickNew(['nod', 'phone', 'selfie', 'kettle', 'mutter', 'affirm', 'dancer', 'rule', 'button', 'tocktock', 'duck', 'docs', 'overflow', 'quip', 'quip', 'oil', 'stretch'].concat(build && build.spike ? ['spikedisco', 'spikedisco', 'docs'] : []).concat(HOLI_QUIPS[holiKey()] ? ['holiquip', 'holiquip'] : []), 'think');
         const opener = firstThink && !forceThink; firstThink = false; forceThink = null;
         if (what === 'nod') run([{ n: 75, pose: 'nod' }, { n: 8, pose: 'freeze', start: () => say('bot', pickNew(["I'm awake! I'm awake.", "Wasn't sleeping. Just thinking.", 'Hm? Yes. Thinking.']), 26) }]);
         else if (what === 'phone') run([{ n: 100, pose: 'phone', start: () => { const xm = festive().xmas; say('bot', xm ? '...cheer... cheer... and more cheer...' : '...doom... doom... and more doom...', 34); later('kettle', xm ? 'Cheerio.' : "That's a bit dark.", 26, 3000); } }]);
@@ -2569,6 +2569,9 @@
         ]);
         else if (what === 'mutter' && !opener && Math.random() < 0.3) run([{ n: 30, pose: 'glance', start: () => say('bot', "If anyone asks, I'm delivering value.", 30) }]); // said shiftily
         else if (what === 'mutter') say('bot', pickNew(THINK_MUTTERS, 'thinkline'), 32);
+        // a bit of upkeep while he mulls it over, with no line: something quiet between the jokes
+        else if (what === 'oil') run([{ n: 28, pose: 'oil' }, { n: 10, pose: 'oilswap' }, { n: 28, pose: 'oilR' }]); // one armpit, pass the can, the other
+        else if (what === 'stretch') run([{ n: Math.floor(rnd(30, 55)), pose: 'stretch' }]);
         else say('kettle', opener ? 'Any minute now...' : pickNew(['Any minute now...', 'Penny for your thoughts?']), 28);
       }
       else if (building() && testing) {
