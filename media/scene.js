@@ -2909,7 +2909,7 @@
       const ALIVE = {
         alive: { line: "It's alive! IT'S ALIVE!", reply: 'Calm down, Dr Frankenstein.' },
         laugh: { line: 'Mwahahahaha!', reply: "What's the opposite of contagious laughter?", always: true },
-        moving: { line: "It's moving! IT'S MOVING!", reply: 'OMG. No way.', always: true, roll: true },
+        moving: { line: "It's moving! IT'S MOVING!", reply: 'omg no way', always: true, roll: true },
       };
       const alive = ALIVE[ALIVE[m.which] ? m.which : Math.random() < 0.5 ? 'alive' : pickNew(['laugh', 'moving'], 'alive')]; // (the preview page can pick one)
       run([{ n: 6, pose: 'freeze' }, { n: 34, pose: 'alive', start: () => {
