@@ -2911,7 +2911,7 @@
         laugh: { line: 'Mwahahahaha!', reply: "What's the opposite of contagious laughter?", always: true },
         moving: { line: "It's moving! IT'S MOVING!", reply: 'OMG. No way.', always: true, roll: true },
       };
-      const alive = ALIVE[Math.random() < 0.5 ? 'alive' : pickNew(['laugh', 'moving'], 'alive')];
+      const alive = ALIVE[ALIVE[m.which] ? m.which : Math.random() < 0.5 ? 'alive' : pickNew(['laugh', 'moving'], 'alive')]; // (the preview page can pick one)
       run([{ n: 6, pose: 'freeze' }, { n: 34, pose: 'alive', start: () => {
         later('bot', alive.line, 26, 1300); // the lightning first, then the line
         if (build && !broken && stageOf() >= 1) { robotHop = 10; for (let i = 0; i < 12; i++) parts.push({ x: 90 + rnd(-8, 8), y: botTop() + rnd(-4, 8), dx: rnd(-1, 1), dy: rnd(-1.4, 0), l: 10, c: pick(['#fff4a0', '#9fe6ff', '#ffffff']) }); }
