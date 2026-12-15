@@ -227,24 +227,36 @@
   // A back-and-forth (a line now, the reply a few seconds later) is one conversation: anything else he'd say in the
   // middle of it waits until it's over, so the joke isn't trampled.
   let chatUntil = 0, heldAt = -1, heldBy = 0, holdNext = 0;
+  // A reply belongs to the line it answers. If that line (said this same tick) was held back, or is waiting for
+  // the other bubble to clear, the reply is pinned to it and goes the same distance behind it once it's actually
+  // said; if the opener's dropped, so is the reply. So a reply never turns up early, alone, or not at all.
+  let lastSay = null;
+  const followers = new Map();
   function later(who, txt, dur, ms) {
+    if (lastSay && lastSay.t === t && lastSay.who !== who && !lastSay.shown) {
+      if (lastSay.dropped) return;
+      const f = followers.get(lastSay.txt) || []; f.push({ who, txt, dur, ms }); followers.set(lastSay.txt, f);
+      return;
+    }
     if (heldAt === Date.now()) ms += heldBy; // its opening line was just held back: the reply keeps its distance behind it
     chatUntil = Math.max(chatUntil, Date.now() + ms + Math.round((dur || 30) * 140 * 0.6));
     setTimeout(() => say(who, txt, dur, true), ms);
   }
   function say(who, txt, dur, inChat) {
-    if (t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN && !WELCOME_LINES.has(txt)) return; // nothing else gets a word in during the grand opening (a sleep-talk reply still on its way, say)
+    lastSay = { who, txt, t, shown: false, dropped: false };
+    if (t - welcomeAt >= 0 && t - welcomeAt < WELCOME_LEN && !WELCOME_LINES.has(txt)) { lastSay.dropped = true; return; } // nothing else gets a word in during the grand opening (a sleep-talk reply still on its way, say)
     if (!inChat && Date.now() < chatUntil) { // held till the conversation's over, then one after another, not all at once
       const slot = Math.max(chatUntil + 400, holdNext), wait = slot - Date.now();
-      if (wait > 12000) return; // a pile-up: let this one go rather than say it long after the fact
+      if (wait > 12000) { lastSay.dropped = true; return; } // a pile-up: let this one go rather than say it long after the fact
       holdNext = slot + Math.round((dur || 30) * 100);
       heldAt = Date.now(); heldBy = wait; setTimeout(() => say(who, txt, dur, true), wait); return;
     }
-    if (t - (saidAt.get(txt) ?? -1e9) < 300) return; // just said that
+    if (t - (saidAt.get(txt) ?? -1e9) < 300) { lastSay.dropped = true; followers.delete(txt); return; } // just said that
     const el = who === 'bot' ? bb : kb, other = who === 'bot' ? kb : bb;
     if (on(other)) {
       // one of them talking at a time: hold this line till the other's bubble has gone, so neither jumps about.
       // The other one's cut short if need be, once it's been up long enough to read.
+      if (heldLine[who] && heldLine[who][0] !== txt) { setTimeout(() => say(who, txt, dur, true), 1500); return; } // someone's already waiting: queue behind them, don't push them out
       heldLine[who] = [txt, dur, t];
       const shown = t - (who === 'bot' ? kShown : bShown), keep = Math.max(4, 24 - shown);
       if (who === 'bot') kT = Math.min(kT, keep); else bT = Math.min(bT, keep);
@@ -252,6 +264,12 @@
     }
     if (window.__tockTest) window.__tockTest.said.push([t, who, txt]);
     saidAt.set(txt, t);
+    if (lastSay && lastSay.txt === txt) lastSay.shown = true;
+    const fl = followers.get(txt);
+    if (fl) { // its replies, now it's actually been said
+      followers.delete(txt);
+      fl.forEach((r) => { chatUntil = Math.max(chatUntil, Date.now() + r.ms + Math.round((r.dur || 30) * 140 * 0.6)); setTimeout(() => say(r.who, r.txt, r.dur, true), r.ms); });
+    }
     newcomer = null;
     heldLine[who] = null;
     // ~~word~~ is drawn struck through (his "Tock... I mean talk" slip); everything else stays plain text
@@ -319,13 +337,14 @@
       const other = who === 'bot' ? kb : bb;
       if (on(other)) quietSince[who] = t;
       const h = heldLine[who];
-      if (h && t - h[2] > 150) heldLine[who] = null;
+      if (h && t - h[2] > 150) { heldLine[who] = null; followers.delete(h[0]); }
       else if (h && t - quietSince[who] >= 3) say(who, h[0], h[1], true);
     }
     if (rT > 0) {
       rb.style.fontSize = bb.style.fontSize;
-      if (angelTalk) place(rb, AX + 5, Math.max(24, angelY() - 25), true); else place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
-      if (--rT === 0 || (!rival && !binTalk && !(angelTalk && angel))) { rb.style.opacity = 0; rT = 0; binTalk = false; angelTalk = false; }
+      if (duckTalk) place(rb, 73, 36, true);
+      else if (angelTalk) place(rb, AX + 5, Math.max(24, angelY() - 25), true); else place(rb, binTalk ? 118 : RIVAL_X + 5, binTalk ? 80 : 50, true);
+      if (--rT === 0 || (!rival && !binTalk && !duckTalk && !(angelTalk && angel))) { rb.style.opacity = 0; rT = 0; binTalk = false; angelTalk = false; duckTalk = false; }
     }
   }
 
@@ -610,9 +629,9 @@
       ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
     ]);
   }
-  let angelTalk = false;
+  let angelTalk = false, duckTalk = false; // duckTalk: the bubble comes from the rubber duck in his hand
   function rivalSay(txt) {
-    if (!rival && !binTalk && !angelTalk) return;
+    if (!rival && !binTalk && !angelTalk && !duckTalk) return;
     if (window.__tockTest) window.__tockTest.said.push([t, 'incoming', txt]);
     mb.style.opacity = 0; mT = 0; mbBench = false; // one robot at a time
     rb.textContent = loc(txt); rb.style.opacity = 1; rT = 34; placeBubbles();
@@ -2367,6 +2386,9 @@
     }
     if (wakeT > 0 && --wakeT === 0) {
       awake = true; nextSwap = t + 400;
+      let firstToday = false;
+      try { const sv = (vscode.getState && vscode.getState()) || {}, today = new Date(nowMs()).toDateString(); firstToday = sv.firstWake !== today; if (firstToday && vscode.setState) vscode.setState({ ...sv, firstWake: today }); } catch (e) { /* fine */ }
+      thinkSince = t; nextGetGoing = Math.max(nextGetGoing, t + 600); nextDaydream = Math.max(nextDaydream, t + 300); // his first words get the floor: no "right, back to it" or daydream on top of them
       if (maybeNewYear()) { /* a new year: straight into it on waking, ahead of any hello */ }
       else if (!pendingEvents.length) {
         if ((seen || dayOverride) && weekdayHello()) { /* Monday morning, or Friday */ }
@@ -2375,7 +2397,8 @@
           say('bot', 'HAL-lo, World!', 26);
           later('bot', '...Get it?', 22, 2800);
           if (!first) later('kettle', 'Every time.', 24, 4800);
-        } else {
+        } else if (firstToday && lateStart()) { /* a late start: behind on everything */ }
+        else {
           const odd = oddHour();
           say('bot', odd === 'late' ? pickNew(["This isn't morning.", 'Is it... still today?']) : odd === 'early' ? pickNew(['Too early for this.', 'Is the sun even up?']) : pickNew(MORNINGS), 30);
         }
@@ -2529,8 +2552,9 @@
         ]);
         else if (what === 'duck') run([ // out of the chest hatch: a rubber duck, to talk it through with
           { n: 8, pose: 'hatch' },
-          { n: 66, pose: 'duck', start: () => say('bot', 'Right, duck. So this robot needs a thingamajig for its doodah, to bypass the whatdoyoucallit sensor, and then...', 40), each: (k) => { if (k === 46) say('bot', '...oh.', 18); } },
-          { n: 10, pose: 'hatch', start: () => later('kettle', "I've been telling you that for an hour.", 30, 600) },
+          // he talks it through; the duck, for once, talks back; the kettle's been saying that all along
+          { n: 92, pose: 'duck', start: () => say('bot', 'Right, duck. So this robot needs a thingamajig for its doodah, to bypass the whatdoyoucallit sensor, and then...', 40), each: (k) => { if (k === 60) { duckTalk = true; rivalSay("Don't forget to calibrate the oojamaflip."); rT = 28; } } },
+          { n: 10, pose: 'hatch', start: () => later('kettle', "I've been telling you that for hours.", 30, 300) },
         ]);
         else if (what === 'docs') run([ // the documentation, from the chest hatch: dusty, enormous, and not much help
           { n: 8, pose: 'hatch' },
@@ -2553,11 +2577,18 @@
             ['What if the real tickets were the friends we made along the way?', 'That makes no sense.'],
             ['Technical debt? I prefer technical investment.', "You'd be bankrupt."],
           ];
+          if (scots) QUIPS.push(['What do you call a nonsense corporate metric in Scotland?', 'Ooft. How about KP-naw.']);
           const line = pickNew(QUIPS.map((q) => q[0]), 'quip'), reply = QUIPS.find((q) => q[0] === line)[1];
-          if (line.startsWith('Agile')) run([ // a wee stretch to prove it. It creaks.
-            { n: 24, pose: 'idle', start: () => say('bot', line, 26) },
+          if (line.startsWith('What do you call')) run([ // the set-up, a beat, the punchline, ba-dum tss
+            { n: 34, pose: 'think', start: () => { say('bot', line, 30); later('kettle', reply, 26, 8100); } },
+            { n: 26, pose: 'idle', start: () => say('bot', 'A KP-aye.', 22) },
+            { n: 18, pose: 'flex', start: () => say('bot', '*ba-dum tss*', 16) },
+            { n: 6, pose: 'idle' },
+          ]);
+          else if (line.startsWith('Agile')) run([ // a wee stretch to prove it. It creaks.
+            { n: 24, pose: 'idle', start: () => { say('bot', line, 26); later('kettle', reply, 22, 5700); } }, // the reply's pinned to the line, after the creak
             { n: 30, pose: 'stretch', each: (k) => { if (k === 14) say('bot', '*creeeak*', 16); } },
-            { n: 6, pose: 'idle', start: () => later('kettle', reply, 22, 300) },
+            { n: 6, pose: 'idle' },
           ]);
           else { say('bot', line, 32); later('kettle', reply, 26, 3400); }
         }
@@ -3243,6 +3274,13 @@
     x.globalAlpha = 1;
   }
   // Waking him at an odd hour: the middle of the night (finishing time until 5am), or very early (5 till 7)
+  // The first wake of the day, but it's gone half eleven: in a fluster, a bead of sweat.
+  function lateStart() {
+    const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
+    if (mins < 11 * 60 + 30 || oddHour()) return false;
+    run([{ n: 40, pose: 'anxious', start: () => { say('bot', "Late start! I'm behind on all my arbitrary deadlines!", 32); later('kettle', 'Deep breaths.', 24, 3400); } }]);
+    return true;
+  }
   function oddHour() {
     const d = new Date(nowMs()), mins = d.getHours() * 60 + d.getMinutes();
     return mins < 5 * 60 || mins >= lateAfter ? 'late' : mins < 7 * 60 ? 'early' : '';
