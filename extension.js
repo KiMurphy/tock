@@ -950,11 +950,11 @@ function isTestRun(label) {
   const DEFAULT = 'test|jest|vitest|pytest|mocha|playwright|cypress|dotnet test|mvn|gradle|go test|cargo test';
   try { return new RegExp(cfg().get('testCommandPattern') || DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
-const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(?!run\\b|exec\\b|test\\b|x\\b|dlx\\b)(\\S+\\s+)*?(install|i|ci|add|update|upgrade|up)(?=\\s|$)|^\\s*(yarn|pnpm|bun)\\s*$|\\b(pip3?|pipx|poetry|pipenv|conda|mamba)\\s+(install|add|sync|update)\\b|\\buv\\s+(sync|add|pip\\s+install)\\b|\\bplaywright\\s+install\\b|\\bcargo\\s+(add|install|fetch)\\b|\\bgo\\s+(get|mod\\s+download|mod\\s+tidy)\\b|\\bdotnet\\s+(restore|add\\s+package)\\b|\\bbundle(\\s+install)?\\s*$|\\bgem\\s+install\\b|\\bcomposer\\s+(install|require|update)\\b|\\bbrew\\s+(install|upgrade)\\b|\\bapt(-get)?\\s+install\\b';
+const INSTALL_DEFAULT = '\\b(npm|pnpm|yarn|bun)\\s+(?!run\\b|exec\\b|test\\b|x\\b|dlx\\b)(\\S+\\s+)*?(install|i|ci|add|update|upgrade|up)(?=\\s|$)|^\\s*(yarn|pnpm|bun)\\s*$|\\b(pip3?|pipx|poetry|pipenv|conda|mamba)\\s+(install|add|sync|update)\\b|\\buv\\s+(sync|add|pip\\s+install)\\b|\\bplaywright\\s+install\\b|\\bcargo\\s+(add|install|fetch)\\b|\\bgo\\s+(get|mod\\s+download|mod\\s+tidy)\\b|\\bdotnet\\s+(restore|add\\s+package)\\b|^\\s*bundle(\\s+install)?\\s*$|\\bgem\\s+install\\b|\\bcomposer\\s+(install|require|update)\\b|\\bbrew\\s+(install|upgrade)\\b|\\bapt(-get)?\\s+install\\b';
 function isInstall(label) {
   try { return new RegExp(cfg().get('installCommandPattern') || INSTALL_DEFAULT, 'i').test(label); } catch (_) { return false; }
 }
-const BUILD_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?build\\b|\\b(turbo|nx|lerna)\\s+(run\\s+)?(\\S+:)?build\\b|^\\s*(npx\\s+)?tsc\\b(?!.*(--watch|-w\\b))|\\b(vite|next|nuxt|astro|ng|remix|svelte-kit|parcel)\\s+build\\b|\\b(webpack|rollup)\\b(?!.*(--watch|serve))|\\besbuild\\b(?!.*--(watch|serve))|\\bcargo\\s+build\\b|\\bgo\\s+build\\b|\\bdotnet\\s+(build|publish)\\b|\\b(mvnw?)\\s+(compile|package)\\b|\\bgradlew?\\s+(build|assemble)\\b|^\\s*make\\b|\\bvsce\\s+package\\b|\\bdocker\\s+(compose\\s+)?build\\b';
+const BUILD_DEFAULT = '\\b(npm|pnpm|yarn|bun):?(\\s+\\S+)*?\\s+(run\\s+)?(?!rebuild\\b)(?![\\w:.-]*watch)[\\w:.-]*build[\\w:.-]*(?=\\s|$)|\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?(compile|bundle)\\b|"script":"(?![^"]*watch)[^"]*build[^"]*"|^build task\\b|\\bbazel\\s+build\\b|\\bcmake\\s+--build\\b|\\bxcodebuild\\b|\\bflutter\\s+build\\b|\\bpython3?\\s+-m\\s+build\\b|\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?build\\b(?![\\w:.-]*watch)|\\b(turbo|nx|lerna)\\s+(run\\s+)?(\\S+:)?build\\b|^\\s*(npx\\s+)?tsc\\b(?!.*(--watch|-w\\b))|\\b(vite|next|nuxt|astro|ng|remix|svelte-kit|parcel)\\s+build\\b|\\b(webpack|rollup)\\b(?!.*(--watch|serve))|\\besbuild\\b(?!.*--(watch|serve))|\\bcargo\\s+build\\b|\\bgo\\s+build\\b|\\bdotnet\\s+(build|publish)\\b|\\b(mvnw?)\\s+(compile|package)\\b|\\bgradlew?\\s+(build|assemble)\\b|^\\s*make\\b|\\bvsce\\s+package\\b|\\bdocker\\s+(compose\\s+)?build\\b';
 const SERVE_DEFAULT = '\\b(npm|pnpm|yarn|bun):?\\s+(run\\s+)?(dev|start|serve|preview|mocks?)\\b|(^|\\s)(npx\\s+)?(vite|next\\s+(dev|start)|nuxt\\s+dev|astro\\s+dev|ng\\s+serve|remix\\s+dev)\\b|\\b(json-server|mockoon-cli|wiremock|prism\\s+mock)\\b|\\bnodemon\\b|\\bflask\\s+run\\b|\\bmanage\\.py\\s+runserver\\b|\\buvicorn\\b|\\brails\\s+s(erver)?\\b|\\bdotnet\\s+(run|watch)\\b|\\bcargo\\s+run\\b|\\bgo\\s+run\\b|\\bdocker\\s+compose\\s+up\\b';
 const matches = (key, def) => (label) => { try { return new RegExp(cfg().get(key) || def, 'i').test(label); } catch (_) { return false; } };
 const isBuild = matches('buildCommandPattern', BUILD_DEFAULT), isServe = matches('runCommandPattern', SERVE_DEFAULT);
@@ -1315,13 +1315,14 @@ function activate(context) {
     vscode.window.onDidChangeWindowState((st) => { focused = st.focused; unfocusedSince = focused ? 0 : Date.now(); }),
     vscode.tasks.onDidStartTaskProcess((e) => {
       const t = e.execution.task;
-      const isTestGroup = t.group && t.group.id === 'test';
-      runStarted(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), 'Task');
+      const isTestGroup = t.group && t.group.id === 'test', isBuildGroup = t.group && t.group.id === 'build';
+      // a task in VS Code's build group (Run Build Task, Cmd/Ctrl+Shift+B) is a build whatever it's called
+      runStarted(isTestGroup ? `test task ${t.name}` : isBuildGroup ? `build task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), 'Task');
     }),
     vscode.tasks.onDidEndTaskProcess((e) => {
       const t = e.execution.task;
-      const isTestGroup = t.group && t.group.id === 'test';
-      runEnded(isTestGroup ? `test task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), e.exitCode, 'Task');
+      const isTestGroup = t.group && t.group.id === 'test', isBuildGroup = t.group && t.group.id === 'build';
+      runEnded(isTestGroup ? `test task ${t.name}` : isBuildGroup ? `build task ${t.name}` : [t.name, t.source, JSON.stringify(t.definition || {})].join(' '), e.exitCode, 'Task');
     }),
     vscode.commands.registerCommand('tock.menu', showMenu),
     vscode.commands.registerCommand('tock.setPlace', setPlace),
