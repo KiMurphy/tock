@@ -1823,6 +1823,7 @@
   ];
   const SANTA_PAIRS = [ // Santa week only, with the kettle in its elf hat
     ["You've heard of Elf on the Shelf.", 'Now get ready for... Teapot and a Robot.'],
+    ["Welcome to Tock's... I mean, Santa's workshop!", "It's still a shed."],
   ];
   function costumeAsleep() { // slumped over: the hat's on sideways, his antenna out through the end of it
     if (!festive().santa) return;
@@ -3489,9 +3490,16 @@
   const still = document.createElement('canvas'); still.width = 160; still.height = 100; still.id = 'still';
   still.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none;image-rendering:pixelated';
   wrap.insertBefore(still, c.nextSibling);
+  // Everything moves on one step per frame, so if the timer comes late (the machine busy with a build, power
+  // saving, the window half behind something) he'd go into slow motion. Instead, a late frame catches up the
+  // steps it missed, a few at a time, and he keeps proper pace. Hidden time isn't caught up: he waits.
+  let lastFrame = performance.now();
   setInterval(() => {
-    if (!visible || document.hidden) return;
-    draw();
+    const now = performance.now();
+    if (!visible || document.hidden) { lastFrame = now; return; }
+    let due = Math.round((now - lastFrame) / 100);
+    if (due > 8) { due = 8; lastFrame = now; } else { due = Math.max(1, due); lastFrame = Math.min(now, lastFrame + due * 100); }
+    for (let i = 0; i < due; i++) draw();
     // Still: show a snapshot that updates every couple of seconds, or a moment after someone starts talking
     const st = motionMode() === 'still';
     still.style.display = st ? 'block' : 'none';
