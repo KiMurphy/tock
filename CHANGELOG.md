@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.19
+
+- He keeps proper pace when the machine's busy. Every step used to wait for the next frame, so a slow frame (a build running, power saving) put him in slow motion; now late frames catch up.
+- More builds spotted: script names with "build" anywhere in them (`npm run serial-build`), builds across several packages (`pnpm -r build`, `yarn workspace web build`), VS Code's build task, `compile` and `bundle` scripts, and `bazel`, `cmake --build`, `xcodebuild`, `flutter build` and `python -m build`. Watch builds and `npm rebuild` aren't builds, and `npm run bundle` isn't an install.
+- Starting your app: now and then a "Mwahahahaha!" or an "It's moving! IT'S MOVING!" instead of "It's alive!", and the kettle has views (and an eye roll).
+- Santa weeks: "Welcome to Tock's... I mean, Santa's workshop!"
+- The kettle's answer to the real tickets being the friends we made along the way is now "That makes no sense."
+
 ## 1.3.18
 
 - A grand opening the first time you open his panel: the lights go down, a spotlight, a drumroll from the kettle, then banner, fireworks and confetti while he gives the big speech. The kettle has the last word. The question about where you are waits until it's over.

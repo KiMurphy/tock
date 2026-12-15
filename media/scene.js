@@ -95,6 +95,7 @@
   let letters = 0, mini = null, door = 0, outside = [];
   let awake = false, wind = 0, keySpin = 0, windSpeed = 0, keyA = 0, wakeT = 0;
   let bT = 0, kT = 0;
+  let kRollAt = -1e9; // when the kettle last rolled its eyes
   const WELCOME_LEN = 220;
   let welcomeAt = -1e9; // the grand opening (below): while it plays, only its own lines get said
   const WELCOME_LINES = new Set(['*drumroll*', 'Where every ticket becomes a robot.', 'Where anything is possible.', 'Where the only limit... is yourself.', "It's a shed.", "...It's a shed."]);
@@ -365,6 +366,10 @@
     R(kx + 4, ky - 2 - (lidUp ? 1 : 0), 3, 2, K);
     if (face === 'cross') { R(kx + 2, ky + 3, 3, 1, K); R(kx + 7, ky + 3, 3, 1, K); R(kx + 3, ky + 4, 1, 1, K); R(kx + 7, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
     else if (face === 'lit') { R(kx + 3, ky + 3, 2, 2, '#fff4c0'); R(kx + 7, ky + 3, 2, 2, '#fff4c0'); R(kx + 4, ky + 6, 3, 1, K); }
+    else if (face === 'roll') { // a slow eye roll: up, across the top, and down again on the other side
+      const k = Math.min(1, Math.max(0, (t - kRollAt) / 14)), px = k < 0.5 ? 0 : 1, py = k < 0.15 || k > 0.85 ? 1 : 0;
+      R(kx + 3, ky + 3, 2, 2, '#ffffff'); R(kx + 7, ky + 3, 2, 2, '#ffffff'); R(kx + 3 + px, ky + 3 + py, 1, 1, K); R(kx + 7 + px, ky + 3 + py, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K);
+    }
     else if (face === 'wide') { R(kx + 3, ky + 3, 2, 2, '#ffffff'); R(kx + 7, ky + 3, 2, 2, '#ffffff'); R(kx + 4, ky + 4, 1, 1, K); R(kx + 8, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
     else { R(kx + 3, ky + 4, 1, 1, K); R(kx + 7, ky + 4, 1, 1, K); R(kx + 4, ky + 6, 3, 1, K); }
   }
@@ -826,7 +831,7 @@
     if (kettleTrip()) { /* out on a job: drawn in front of everything, in drawHotfix */ } else if (!kHeld) {
       const fs = kettleStage(), whistling = fs === 3;
       const kj = (fs === 2 || whistling) && t % 2 && !calm() ? 1 : 0;
-      kettle(4, 23 - kj, fs === 4 ? 'cross' : asked ? 'wide' : '', whistling && t % 3 === 0 && !calm());
+      kettle(4, 23 - kj, fs === 4 ? 'cross' : t - kRollAt < 20 ? 'roll' : asked ? 'wide' : '', whistling && t % 3 === 0 && !calm());
       kettleHat(4, 23 - kj);
       if (whistling) for (let i = 0; i < 2; i++) parts.push({ x: 1, y: 24 - kj, dx: rnd(-0.5, -0.1), dy: rnd(-1.6, -1.1), l: 14, l0: 14, c: '#ffffff', cloud: 1, rs: 0.3 });
       // a trail of steam from the spout: a faint wisp when warm, a proper plume when it's tea time
@@ -2900,11 +2905,21 @@
     serveStart(m) { // the app starting up
       if (!awake) return;
       if (seq || react) { if (!pendingEvents.some((q) => q.name === 'serveStart')) pendingEvents.push({ ...m, name: 'serveStart' }); return; }
+      // the classic most often; now and then one of the others
+      const ALIVE = {
+        alive: { line: "It's alive! IT'S ALIVE!", reply: 'Calm down, Dr Frankenstein.' },
+        laugh: { line: 'Mwahahahaha!', reply: "What's the opposite of contagious laughter?", always: true },
+        moving: { line: "It's moving! IT'S MOVING!", reply: 'OMG. No way.', always: true, roll: true },
+      };
+      const alive = ALIVE[Math.random() < 0.5 ? 'alive' : pickNew(['laugh', 'moving'], 'alive')];
       run([{ n: 6, pose: 'freeze' }, { n: 34, pose: 'alive', start: () => {
-        later('bot', "It's alive! IT'S ALIVE!", 26, 1300); // the lightning first, then the line
+        later('bot', alive.line, 26, 1300); // the lightning first, then the line
         if (build && !broken && stageOf() >= 1) { robotHop = 10; for (let i = 0; i < 12; i++) parts.push({ x: 90 + rnd(-8, 8), y: botTop() + rnd(-4, 8), dx: rnd(-1, 1), dy: rnd(-1.4, 0), l: 10, c: pick(['#fff4a0', '#9fe6ff', '#ffffff']) }); }
       } }]);
-      if (Math.random() < 0.5) later('kettle', 'Calm down, Dr Frankenstein.', 24, 4000);
+      if (alive.reply && (alive.always || Math.random() < 0.5)) {
+        later('kettle', alive.reply, 26, 4000);
+        if (alive.roll) setTimeout(() => { kRollAt = t; }, 4600); // said flat, then the eyes go
+      }
     },
     doneCheck(m) { // Done, with something still failing: he checks, the kettle says what
       if (!awake) return;
