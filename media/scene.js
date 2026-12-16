@@ -625,8 +625,8 @@
         : { n: 26, pose: 'freeze', start: () => say('bot', 'There are two of them!', 26) }, // out of the orb: say what happened, plainly
       ...(!walkedIn && Math.random() < 0.4 ? [{ n: 30, pose: 'droop', start: () => { say('bot', 'Oh FFS!', 14); later('kettle', 'Fix Forsaken Syntax?', 24, 1300); } }] : []),
       { n: 64, pose: 'anxious', start: () => bicker() },
-      { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30) },
-      ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26) }] : []),
+      { n: 34, pose: 'anxious', start: () => say('bot', "Don't make me choose...", 30, true) }, // part of this scene: never queued behind a reply
+      ...(hate ? [{ n: 26, pose: 'droop', start: () => say('bot', 'I hate conflict.', 26, true) }] : []),
     ]);
   }
   let angelTalk = false, duckTalk = false; // duckTalk: the bubble comes from the rubber duck in his hand
@@ -2577,7 +2577,8 @@
             ['What if the real tickets were the friends we made along the way?', 'That makes no sense.'],
             ['Technical debt? I prefer technical investment.', "You'd be bankrupt."],
           ];
-          if (scots) QUIPS.push(['What do you call a nonsense corporate metric in Scotland?', 'Ooft. How about KP-naw.']);
+          // a joke about Scotland rather than in Scots, so everyone gets it, whichever voice he's set to
+          if (!QUIPS.some((q) => q[0].startsWith('What do you call'))) QUIPS.push(['What do you call a nonsense corporate metric in Scotland?', 'Ooft. How about KP-naw.']);
           const line = pickNew(QUIPS.map((q) => q[0]), 'quip'), reply = QUIPS.find((q) => q[0] === line)[1];
           if (line.startsWith('What do you call')) run([ // the set-up, a beat, the punchline, ba-dum tss
             // (his own lines go as part of the conversation, so the kettle's booked reply doesn't queue them behind it)
