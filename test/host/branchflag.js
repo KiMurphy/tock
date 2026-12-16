@@ -27,7 +27,7 @@ const evs = () => sent.filter((m) => m.type === 'event' && /testStart|pass|fail|
 const U = (p) => ({ scheme: 'file', fsPath: p, path: p, toString: () => 'file://' + p });
 const doc = { uri: U('/w/src/a.ts'), isDirty: true };
 const type = (txt) => fire('edit', { document: doc, contentChanges: [{ text: txt || 'x', range: { start: { line: 3 }, end: { line: 3 } } }] });
-const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchFlag').map((m) => m.branch === null ? 'back' : m.branch).join(', ');
+const flags = () => sent.filter((m) => m.type === 'event' && m.name === 'branchFlag').map((m) => m.branch === null ? 'back' : m.branch + (m.bang ? '!' : '')).join(', ');
 (async () => {
   await new Promise((r) => setTimeout(r, 300));
   wv.r({ type: 'ready' }); wv.r({ type: 'wound' }); wv.r({ type: 'startTicket', id: 'ENG-5', robot: 1 });

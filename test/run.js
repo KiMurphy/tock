@@ -10,7 +10,7 @@ const fs = require('fs');
 
 const root = path.join(__dirname, '..');
 const expect = {
-  branchflag: ['checkout develop: nothing', 'edit on develop: develop\n', 'then main: develop, back, main', 'back to the ticket: develop, back, main, back', 'ticket from the bar on main, then editing: nothing', 'hotfix events: true, false', 'second repo on develop, editing yours: nothing', 'editing just after done: stays done', 'editing a while after done: reopened'],
+  branchflag: ['checkout develop: develop\n', 'edit on develop: develop, develop!\n', 'then main: develop, develop!, main, main!\n', 'back to the ticket: develop, develop!, main, main!, back\n', 'ticket from the bar on main, then editing: nothing', 'hotfix events: true, false', 'second repo on develop, editing yours: nothing', 'editing just after done: stays done', 'editing a while after done: reopened'],
   kinds: ['npm run build=build', 'npm: build=build', 'tsc --watch=null', 'vite build=build', 'vite=serve', 'npm start=serve', 'npm test=test', 'npm ci && npm run build=build', 'cargo run=serve', 'npm install=install', 'git status=null', 'python manage.py runserver=serve', 'npm run dev:test=serve', 'npm run serial-build=build', 'pnpm -r build=build', 'yarn workspace web build=build', 'npm run bundle=build', 'npm run build:watch=null', 'npm rebuild=null', 'build task Serial=build', 'cmake --build build=build', 'bundle install=install', 'git checkout build-fix=null', 'NODE_ENV=test npm start=serve', 'npm run start:mock=serve', 'npm run mock=serve', 'vite --mode test=serve', 'npm run build:test=build', 'npm run test:e2e=test', 'npx vitest=test', 'npx json-server db.json=serve', 'gradle test=test', 'notes: cleanup,,essay,'],
   donecheck: ['first Done with tests and build failing: doneCheck(tests+build)', 'Done again: doneCheck(tests+build),ship', 'all clear: ship'],
   tally: ['tally: buildsPassed=1 shipped=1 teas=1 testsPassed=1'],
@@ -21,7 +21,7 @@ const expect = {
   agent: ['agent writing in the open file: still on', 'you typing: ended', 'a checkout git reported late: no agent', 'agent events: true', 'activity levels sent: 1,3', 'Activity: in the zone'],
   clockoff: ['panel reopened after clocking off: awake false | clockedOff true', 'next day: clockedOff false'],
   commit: ['New ticket STORY-1', 'the robot is now about 17% built', 'the robot is now about 31% built'],
-  edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: startWork,startWork,restore,restore,retype'],
+  edit: ['dropdown: PGT-5546 · Subtask | PGT-7000 · Bug | current PGT-7000', 'now Bug, a beetle-bot (bug)', 'events: branchFlag,startWork,branchFlag,startWork,restore,restore,retype'],
   errors: ['paused 15s+: wobble', 'still there 45s later: wobble,wobble', 'syntax error fixed: wobble,wobble,steady', 'starts to wobble', 'starts to spark', 'robot settles'],
   files: ['BUG-1 (1 pts): after you edit 1 file 67% built, after an agent edits 13 files 100% built', 'STORY-2 (13 pts): after you edit 1 file 5% built, after an agent edits 13 files 55% built'],
   merge: ['conflicts already there when VS Code opened: nothing', 'your commit: commit', 'clean merge: merged', "pull of a teammate's commit: merged(pull)", 'conflict starts: conflict', 'one file sorted: nothing', 'resolved and committed: conflictResolved', 'another, resolved before committing: conflict,conflictResolved', 'another, then git merge --abort: conflict,conflictAborted', 'your commit again (email in other case): commit'],

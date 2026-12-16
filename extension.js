@@ -191,6 +191,9 @@ function setState(s) { updateStatus(s); return ctx.workspaceState.update('worksh
 const isAwake = () => ctx.globalState.get('workshop.awakeDay') === today();
 const crateList = (s) => Object.entries(s.builds).filter(([k]) => k !== s.current).map(([, b]) => b.type);
 const isMain = (name) => (cfg().get('mainBranches') || []).includes(name);
+// On develop/main/master (and not working a ticket there on purpose): the branch goes up on the board, plain, so
+// you can see where you are. The "!" (and the kettle's remark) waits for your first edit there: see flagBranchIfMain.
+const baseShown = (s, name) => (name && isMain(name) && s.quietOn !== name ? name : null);
 const currentBuild = (s) => (s.current && s.builds[s.current]) || null;
 
 // Tells the ticket bar under the scene what's on the bench.
@@ -240,6 +243,7 @@ function sendInit() {
     crate: crateList(s),
     outside: s.outside,
     flagBranch: s.flagBranch || null,
+    baseBranch: s.flagBranch ? null : baseShown(s, currentBranch),
     hotfix: isHotfix(currentBranch),
     broken,
     weather,
@@ -385,7 +389,7 @@ function setCurrent(id, opts) {
   const s = getState();
   // a ticket started from the bar on develop/main/master: you mean to work on it there (a repo where everyone
   // works on main, say), so the ticket goes up on the board and stays, until you leave that branch
-  const unflag = !!(opts.fromBar && s.flagBranch);
+  const unflag = !!(opts.fromBar && (s.flagBranch || baseShown(s, currentBranch)));
   if (unflag) delete s.flagBranch;
   if (opts.fromBar && currentBranch && isMain(currentBranch)) s.quietOn = currentBranch;
   const sameTicket = () => { if (unflag) { setState(s); sendEvent('branchFlag', { branch: null }); } };
@@ -753,7 +757,7 @@ function flagBranchIfMain(doc) {
   if (s.flagBranch === currentBranch || s.quietOn === currentBranch) return; // already up, or you're working a ticket there on purpose
   s.flagBranch = currentBranch; setState(s);
   log(`Editing on ${currentBranch}: he chalks it up on the board`);
-  sendEvent('branchFlag', { branch: currentBranch });
+  sendEvent('branchFlag', { branch: currentBranch, bang: true });
 }
 // A branch with "hotfix" in its name: the workshop is (a wee bit) on fire
 let lastBranchName = null;
@@ -763,11 +767,18 @@ function onBranch(name) {
   lastBranchName = name;
   const before = getState(), flagged = before.flagBranch, wasCurrent = before.current;
   if (before.quietOn && before.quietOn !== name) { delete before.quietOn; setState(before); }
+  const wasBase = baseShown(before, lastBaseName);
   onBranchInner(name);
-  if (!flagged || flagged === name) return;
-  const s = getState(); delete s.flagBranch; setState(s);
-  if (s.current === wasCurrent) { log(`Off ${flagged}: the ticket goes back up on the board`); sendEvent('branchFlag', { branch: null }); }
+  lastBaseName = name;
+  const s = getState();
+  if (flagged && flagged !== name) { delete s.flagBranch; setState(s); }
+  const nowBase = baseShown(s, name);
+  if (nowBase && nowBase !== flagged) { log(`On ${name}: up on the board`); sendEvent('branchFlag', { branch: name, bang: false }); return; }
+  if ((flagged && flagged !== name) || (wasBase && !nowBase)) {
+    if (s.current === wasCurrent) { log(`Off ${flagged || wasBase}: the ticket goes back up on the board`); sendEvent('branchFlag', { branch: null }); }
+  }
 }
+let lastBaseName = null;
 function onBranchInner(name) {
   lastBranchChange = Date.now();
   if (!name) { log('Git: detached HEAD, ignoring'); return; }

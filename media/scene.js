@@ -685,8 +685,8 @@
   const BOARD = { x: 21, y: 34, w: 36, h: 15, cx: 38 };
   const MAXCH = 16; // up to 8 a line, two lines
   const chalkText = (s) => String(s || '').toUpperCase().slice(0, MAXCH);
-  let boardBranch = null; // editing on develop/main/master: that's what's chalked up, with a "!", instead of the ticket
-  const boardWant = () => (boardBranch ? chalkText(boardBranch.slice(0, MAXCH - 1) + '!') : build && build.label ? chalkText(build.label) : '');
+  let boardBranch = null, boardBang = false; // on develop/main/master: that's what's chalked up instead of the ticket; once you edit there, with a "!"
+  const boardWant = () => (boardBranch ? chalkText(boardBang ? boardBranch.slice(0, MAXCH - 1) + '!' : boardBranch.slice(0, MAXCH)) : build && build.label ? chalkText(build.label) : '');
   const textW = (n) => Math.max(0, n * 4 - 1);
   // Where each chalk letter goes. Long IDs wrap to a second line, at a dash if there is one.
   function layout(text) {
@@ -2890,16 +2890,17 @@
     },
     branchFlag(m) { // editing on develop/main/master (m.branch), or back off it (null)
       if (awake && (seq || react)) { // busy: he does it once he's free, rather than the board just changing
-        pendingEvents = pendingEvents.filter((q) => q.name !== 'branchFlag'); pendingEvents.push({ name: 'branchFlag', branch: m.branch || null }); return;
+        pendingEvents = pendingEvents.filter((q) => q.name !== 'branchFlag'); pendingEvents.push({ name: 'branchFlag', branch: m.branch || null, bang: !!m.bang }); return;
       }
-      boardBranch = m.branch || null;
-      if (!boardBranch || !/^(main|master)$/i.test(boardBranch)) leaveAngel();
+      boardBranch = m.branch || null; boardBang = !!(boardBranch && m.bang);
+      if (!boardBang || !/^(main|master)$/i.test(boardBranch)) leaveAngel();
       const want = boardWant();
       if (boardText === want) return;
       if (!awake) { boardText = want; boardN = layout(want).length; return; }
       const steps = boardText ? boardSteps(boardText, true, null, !!want) : [];
       const br = boardBranch;
-      if (br) steps.push(...boardSteps(want, false, () => {
+      if (br && !boardBang) steps.push(...boardSteps(want, false, null)); // just switched to it: chalked up, no fuss
+      else if (br) steps.push(...boardSteps(want, false, () => {
         if (/^(main|master)$/i.test(br)) { setTimeout(() => { if (boardBranch === br) startAngel(); }, 800); return; } // the big one
         if (Math.random() < 0.75) setTimeout(() => { if (boardBranch === br) say('kettle', pickNew(['Who needs a branching strategy?', `You know you're on ${br}, right?`], 'branchquip'), 28); }, 1200);
       }));
@@ -3188,7 +3189,7 @@
   // on first, so the bench always matches what the extension thinks.
   function settle() { if (pendingTake) applyTicket(pendingTake); }
   function takeTicket(m, isNew) {
-    boardBranch = null; leaveAngel();
+    boardBranch = null; boardBang = false; leaveAngel();
     if (build) { puff = 10; build = null; }
     pendingTake = m;
     if (!awake) { applyTicket(m); boardText = chalkText(m.label); boardN = layout(m.label).length; return; }
@@ -3398,9 +3399,9 @@
         windsNeeded = pick([1, 2, 2, 3]); hintT = m.clockedOff ? 0 : seen ? 30 : 200; // no good morning after you've clocked off
         build = m.build ? { type: m.build.type, prog: m.build.prog, label: m.build.label || null } : null;
         crate = m.crate || []; pendingEvents = []; pendingTake = null; broken = !!m.broken;
-        boardBranch = m.flagBranch || null; angel = null;
+        boardBranch = m.flagBranch || m.baseBranch || null; boardBang = !!m.flagBranch; angel = null;
         hotfix = !!m.hotfix; hotAt = t - 700; // already on a hotfix after a reload: embers, no fuss
-        if (boardBranch && /^(main|master)$/i.test(boardBranch)) startAngel(true); // already on main: it's simply there
+        if (boardBang && boardBranch && /^(main|master)$/i.test(boardBranch)) startAngel(true); // already on main: it's simply there
         boardText = boardWant(); boardN = layout(boardText).length;
         outside = (m.outside || []).slice(-5).map((ti, i) => ({ t: ti, x: WX + 4 + i * 7, v: (i % 2 ? 0.3 : -0.3), hop: 0 }));
         if (m.weather) weather = m.weather;
