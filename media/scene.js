@@ -2580,14 +2580,13 @@
           if (scots) QUIPS.push(['What do you call a nonsense corporate metric in Scotland?', 'Ooft. How about KP-naw.']);
           const line = pickNew(QUIPS.map((q) => q[0]), 'quip'), reply = QUIPS.find((q) => q[0] === line)[1];
           if (line.startsWith('What do you call')) run([ // the set-up, a beat, the punchline, ba-dum tss
-            { n: 34, pose: 'think', start: () => { say('bot', line, 30); later('kettle', reply, 26, 8100); } },
-            { n: 26, pose: 'idle', start: () => say('bot', 'A KP-aye.', 22) },
-            { n: 18, pose: 'flex', start: () => say('bot', '*ba-dum tss*', 16) },
-            { n: 6, pose: 'idle' },
+            // (his own lines go as part of the conversation, so the kettle's booked reply doesn't queue them behind it)
+            { n: 46, pose: 'think', start: () => { say('bot', line, 30); later('kettle', reply, 26, 8000); } },
+            { n: 34, pose: 'guns', start: () => say('bot', 'A KP-aye.', 22, true) }, // finger guns and a grin
           ]);
           else if (line.startsWith('Agile')) run([ // a wee stretch to prove it. It creaks.
             { n: 24, pose: 'idle', start: () => { say('bot', line, 26); later('kettle', reply, 22, 5700); } }, // the reply's pinned to the line, after the creak
-            { n: 30, pose: 'stretch', each: (k) => { if (k === 14) say('bot', '*creeeak*', 16); } },
+            { n: 30, pose: 'stretch', each: (k) => { if (k === 14) say('bot', '*creeeak*', 16, true); } },
             { n: 6, pose: 'idle' },
           ]);
           else { say('bot', line, 32); later('kettle', reply, 26, 3400); }
@@ -2668,6 +2667,11 @@
       if (s.to !== undefined) ox = s.to;
       if (s.end) s.end();
       seq.i++; seq.f = 0;
+      // If his line's still up when the moment ends, he holds the last pose until it's done (and a beat), rather
+      // than dropping back into thinking mid-sentence. Not for walking steps; never more than four seconds.
+      if (seq.i >= seq.steps.length && !seq.lingered && bT > 0 && s.from === undefined && s.pose && !/walk/.test(s.pose)) {
+        seq.lingered = true; seq.steps.push({ n: Math.min(40, bT + 4), pose: s.pose, dir: s.dir });
+      }
       if (seq.i >= seq.steps.length) {
         seq = null; pose = basePose();
         if (awake && !react && pendingEvents.length) { const q = pendingEvents.shift(); if (events[q.name]) events[q.name](q); } // anything that was waiting goes straight on
