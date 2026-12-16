@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.20
+
+- Replies stay with the line they answer: if his line's held back, the kettle's reply waits for it, so it's never early, never on its own and never lost. And on waking, his first words get the floor: no "right, back to it" or daydream piled on top.
+- If his line's still up when a moment ends, he holds the last pose until it's done, instead of dropping back into thinking mid-sentence.
+- While he's thinking, now and then he oils his joints or has a stretch.
+- A late start: if he first wakes after half eleven, he's behind on all his arbitrary deadlines.
+- A new thinking joke about corporate metrics in Scotland.
+- The rubber duck talks back, and the kettle's not happy about it.
+- The kettle's "It's moving!" reply is a flat "omg no way".
+
 ## 1.3.19
 
 - He keeps proper pace when the machine's busy. Every step used to wait for the next frame, so a slow frame (a build running, power saving) put him in slow motion; now late frames catch up.
