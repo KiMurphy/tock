@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.21
+
+- Switch to develop, main, master or trunk and the branch goes up on the board, so you can see where you are. Edit a file there and it gets its "!" (and the kettle's opinion, or on main the angel). Back to a ticket branch and the ticket goes back up.
+
 ## 1.3.20
 
 - Replies stay with the line they answer: if his line's held back, the kettle's reply waits for it, so it's never early, never on its own and never lost. And on waking, his first words get the floor: no "right, back to it" or daydream piled on top.
